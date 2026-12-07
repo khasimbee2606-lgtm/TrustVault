@@ -1,0 +1,27 @@
+# Development Prompt & Engineering Decision Log
+
+## 2026-12-07 — Initial Architecture, Security Implementation & Verification
+
+### Prompt Summary
+Built **TrustVault**, a secure cloud document management system using React, Vite, Tailwind CSS (emerald green and white palette), Express.js, PostgreSQL, and Prisma ORM with private file storage, immediate revocation, `VIEW`/`DOWNLOAD` permission enforcement, and a SHA-256 hash-chained append-only audit ledger.
+
+### Issues Encountered & Corrections Made
+
+1. **Prisma `SetNull` Reference Syntax**
+   - *Issue:* Initial Prisma schema draft wrote `onDelete: Set Null` (with a space), causing `prisma migrate dev` validation error `P1012`.
+   - *Correction:* Updated foreign key attributes in [schema.prisma](file:///c:/Users/bajis/Desktop/TrustVault/backend/prisma/schema.prisma) to `onDelete: SetNull`.
+
+2. **Append-Only Database Trigger vs. Permanent Document Deletion (`ON DELETE SET NULL`)**
+   - *Issue:* A naive `BEFORE UPDATE OR DELETE` trigger on `"AuditLog"` that blocks *all* updates prevents PostgreSQL from executing `ON DELETE SET NULL` on `AuditLog.documentId` when a `Document` is permanently deleted, and mutating `documentId` inside the hash payload would invalidate historical hash chain verification.
+   - *Correction:*
+     - Stored immutable `documentIdSnapshot` and `documentNameSnapshot` columns in `AuditLog` and computed the SHA-256 hash over those immutable snapshots rather than nullable FK pointers.
+     - Updated `prevent_audit_log_mutation()` in [migration.sql](file:///c:/Users/bajis/Desktop/TrustVault/backend/prisma/migrations/20261207152936_init/migration.sql) to block all `DELETE` statements and all `UPDATE` statements except FK cascade nullification when the referenced `Document` or `User` row no longer exists and all immutable columns remain unchanged.
+     - Verified both DB-level mutation rejection and permanent deletion hash-chain preservation in tests #9 and #10 of [security.test.js](file:///c:/Users/bajis/Desktop/TrustVault/backend/tests/security.test.js).
+
+3. **Windows PowerShell Execution Policy for `npm`**
+   - *Issue:* Running `npm` directly in Windows PowerShell 5.1 failed because `npm.ps1` is blocked by execution policy.
+   - *Correction:* Executed commands via `npm.cmd` and `npx.cmd` in the build/test environment, while keeping standard `npm` commands in project documentation.
+
+### Relevant Git Commits
+- `cc7f147` — `feat(backend): implement Express API, PostgreSQL Prisma schema, private storage, and SHA-256 audit ledger`
+- `d5cdd14` — `feat(frontend): build emerald green TrustVault React UI with drive, sharing, and audit pages`

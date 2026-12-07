@@ -112,6 +112,22 @@ With PostgreSQL running and migrated:
 npm test
 ```
 
+## Development Demo Accounts (Dev/Test Only)
+
+When running with `NODE_ENV=development`, TrustVault automatically provisions three hashed test accounts on API startup (never created in `production`):
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Owner | `owner@trustvault.test` | `Owner@123` |
+| User A | `user1@trustvault.test` | `User@123` |
+| User B | `user2@trustvault.test` | `User@123` |
+
+You can also run the development seed script manually:
+
+```bash
+npm --prefix backend run seed:dev
+```
+
 ## Deployment Instructions
 
 1. **Provision PostgreSQL:** Create a dedicated PostgreSQL 15+ database and configure `DATABASE_URL` with least-privilege credentials.

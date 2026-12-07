@@ -20,6 +20,7 @@ import { ShareModal } from '../components/ShareModal';
 import { PreviewModal } from '../components/PreviewModal';
 import { FileDetailsModal } from '../components/FileDetailsModal';
 import { FileTypeIcon } from '../components/FileIcon';
+import { MediaThumbnail, isImageFile, isVideoFile } from '../components/MediaThumbnail';
 import { apiRequest } from '../api/client';
 import { formatBytes, formatShortDate } from '../utils/format';
 import { downloadDocument } from '../utils/download';
@@ -225,46 +226,59 @@ export function MyDrivePage({ mode = 'drive' }) {
             </p>
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {documents.map((doc) => (
-              <div
-                key={doc.id}
-                className="group rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-sm hover:shadow-md hover:border-[#047857]/40 transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStar(doc)}
-                      title={doc.isStarred ? 'Remove star' : 'Star document'}
-                      className="rounded-lg p-1.5 text-gray-400 hover:bg-[#F8F8F0] cursor-pointer"
-                    >
-                      <Star
-                        className={`h-4 w-4 ${
-                          doc.isStarred ? 'fill-amber-400 text-amber-400' : 'text-gray-400'
-                        }`}
-                      />
-                    </button>
-                  </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-page-enter">
+            {documents.map((doc, idx) => {
+              const hasThumb = isImageFile(doc) || isVideoFile(doc);
+              return (
+                <div
+                  key={doc.id}
+                  style={{ animationDelay: `${Math.min(idx * 35, 240)}ms` }}
+                  className="group rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-sm card-hover-lift hover:border-[#047857]/40 flex flex-col justify-between animate-card-enter"
+                >
+                  <div>
+                    {hasThumb && (
+                      <MediaThumbnail doc={doc} onClick={() => setPreviewDoc(doc)} />
+                    )}
 
-                  <h3
-                    onClick={() => setPreviewDoc(doc)}
-                    className="mt-4 font-semibold text-[#1F2937] text-sm truncate cursor-pointer hover:text-[#047857]"
-                    title={doc.name}
-                  >
-                    {doc.name}
-                  </h3>
-                  <div className="mt-1 flex items-center justify-between text-xs text-gray-500">
-                    <span>{formatBytes(doc.size)}</span>
-                    <span>{formatShortDate(doc.createdAt)}</span>
+                    <div className="flex items-start justify-between gap-3">
+                      {!hasThumb ? (
+                        <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
+                      ) : (
+                        <span className="inline-flex items-center rounded-md bg-[#D1FAE5]/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#064E3B]">
+                          {isVideoFile(doc) ? 'Video' : 'Image'}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStar(doc)}
+                        title={doc.isStarred ? 'Remove star' : 'Star document'}
+                        className="rounded-lg p-1.5 text-gray-400 hover:bg-[#F8F8F0] cursor-pointer"
+                      >
+                        <Star
+                          className={`h-4 w-4 transition-transform active:scale-125 ${
+                            doc.isStarred ? 'fill-amber-400 text-amber-400' : 'text-gray-400'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <h3
+                      onClick={() => setPreviewDoc(doc)}
+                      className="mt-3 font-semibold text-[#1F2937] text-sm truncate cursor-pointer hover:text-[#047857]"
+                      title={doc.name}
+                    >
+                      {doc.name}
+                    </h3>
+                    <div className="mt-1 flex items-center justify-between text-xs text-gray-500">
+                      <span>{formatBytes(doc.size)}</span>
+                      <span>{formatShortDate(doc.createdAt)}</span>
+                    </div>
+                    {doc.sharedCount > 0 && (
+                      <span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-[#D1FAE5]/70 px-2.5 py-0.5 text-[11px] font-semibold text-[#064E3B]">
+                        Shared with {doc.sharedCount}
+                      </span>
+                    )}
                   </div>
-                  {doc.sharedCount > 0 && (
-                    <span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-[#D1FAE5]/70 px-2.5 py-0.5 text-[11px] font-semibold text-[#064E3B]">
-                      Shared with {doc.sharedCount}
-                    </span>
-                  )}
-                </div>
 
                 <div className="mt-4 pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-1">
                   <button
@@ -320,10 +334,11 @@ export function MyDrivePage({ mode = 'drive' }) {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] shadow-sm overflow-x-auto">
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] shadow-sm overflow-x-auto animate-page-enter">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E5E7EB] bg-[#F8F8F0]/70 text-xs font-semibold uppercase text-gray-500">
@@ -339,7 +354,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                   <tr key={doc.id} className="hover:bg-[#F8F8F0]/40">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3 min-w-0">
-                        <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
+                        <MediaThumbnail doc={doc} compact onClick={() => setPreviewDoc(doc)} />
                         <button
                           type="button"
                           onClick={() => setPreviewDoc(doc)}

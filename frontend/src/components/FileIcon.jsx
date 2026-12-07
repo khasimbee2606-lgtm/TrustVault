@@ -5,30 +5,52 @@ import {
   FileSpreadsheet,
   FileCode2,
   FileArchive,
+  FileVideo,
+  Presentation,
   File as FileIconBase,
 } from 'lucide-react';
 
 export function FileTypeIcon({ mimeType = '', name = '', className = 'h-5 w-5' }) {
   const lower = `${mimeType} ${name}`.toLowerCase();
 
-  if (lower.includes('image/')) {
+  if (lower.includes('video/') || /\.(mp4|webm|mov)$/i.test(lower)) {
+    return (
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#064E3B] text-[#D1FAE5] shadow-sm">
+        <FileVideo className={className} />
+      </div>
+    );
+  }
+  if (lower.includes('image/') || /\.(jpg|jpeg|png|gif|webp)$/i.test(lower)) {
     return (
       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#047857]">
         <FileImage className={className} />
       </div>
     );
   }
-  if (lower.includes('pdf') || lower.includes('word') || lower.includes('document') || lower.includes('text/plain') || lower.endsWith('.md')) {
+  if (lower.includes('presentation') || lower.includes('powerpoint') || /\.(ppt|pptx)$/i.test(lower)) {
     return (
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#064E3B] border border-[#D1FAE5]">
-        <FileText className={className} />
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
+        <Presentation className={className} />
       </div>
     );
   }
-  if (lower.includes('sheet') || lower.includes('csv') || lower.includes('excel')) {
+  if (lower.includes('sheet') || lower.includes('csv') || lower.includes('excel') || /\.(xls|xlsx|csv)$/i.test(lower)) {
     return (
       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D1FAE5]/70 text-[#047857]">
         <FileSpreadsheet className={className} />
+      </div>
+    );
+  }
+  if (
+    lower.includes('pdf') ||
+    lower.includes('word') ||
+    lower.includes('document') ||
+    lower.includes('text/plain') ||
+    /\.(pdf|doc|docx|txt|md)$/i.test(lower)
+  ) {
+    return (
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#064E3B] border border-[#D1FAE5]">
+        <FileText className={className} />
       </div>
     );
   }

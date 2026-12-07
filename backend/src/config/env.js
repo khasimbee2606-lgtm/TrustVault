@@ -14,7 +14,7 @@ export const env = {
   DATABASE_URL: process.env.DATABASE_URL,
   SESSION_SECRET: process.env.SESSION_SECRET || 'dev-trustvault-fallback-secret-change-me',
   SESSION_TTL_HOURS: Number(process.env.SESSION_TTL_HOURS || 24),
-  MAX_FILE_SIZE_BYTES: Number(process.env.MAX_FILE_SIZE_MB || 25) * 1024 * 1024,
+  MAX_FILE_SIZE_BYTES: Number(process.env.MAX_FILE_SIZE_MB || 100) * 1024 * 1024,
   UPLOAD_DIR: path.resolve(backendRoot, process.env.UPLOAD_DIR || './storage/uploads'),
 };
 

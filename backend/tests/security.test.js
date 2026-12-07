@@ -9,6 +9,7 @@ import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
 import { env } from '../src/config/env.js';
 import { verifyAuditChain } from '../src/services/auditService.js';
+import { seedDevAccounts } from '../src/services/seedDevAccounts.js';
 
 const app = createApp();
 
@@ -304,5 +305,187 @@ describe('TrustVault Critical Backend Security Suite (G1 - G5)', () => {
     const serviceCheck = await verifyAuditChain(prisma);
     expect(serviceCheck.valid).toBe(false);
     expect(serviceCheck.brokenAtSequence).toBe(targetLog.sequence);
+  });
+
+  it('11. Supports uploading PDF, Image (PNG/WEBP), and Video (MP4/WEBM/MOV) with strict authorization', async () => {
+    const owner = await registerAgent('Media Owner', 'media-owner@trustvault.test');
+    const stranger = await registerAgent('Stranger', 'stranger@trustvault.test');
+
+    const pdfRes = await owner.agent
+      .post('/api/documents/upload')
+      .attach('file', Buffer.from('%PDF-1.4\n%sample', 'utf8'), {
+        filename: 'report.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(pdfRes.status).toBe(201);
+    expect(pdfRes.body.document.mimeType).toBe('application/pdf');
+
+    const imgRes = await owner.agent
+      .post('/api/documents/upload')
+      .attach('file', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), {
+        filename: 'diagram.png',
+        contentType: 'image/png',
+      });
+    expect(imgRes.status).toBe(201);
+    expect(imgRes.body.document.mimeType).toBe('image/png');
+
+    const videoRes = await owner.agent
+      .post('/api/documents/upload')
+      .attach('file', Buffer.from('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'utf8'), {
+        filename: 'demo.mp4',
+        contentType: 'video/mp4',
+      });
+    expect(videoRes.status).toBe(201);
+    expect(videoRes.body.document.mimeType).toBe('video/mp4');
+
+    // Unauthorized user cannot access thumbnails, streams, or files directly
+    await stranger.agent.get(`/api/documents/${imgRes.body.document.id}/preview?thumbnail=1`).expect(403);
+    await stranger.agent.get(`/api/documents/${videoRes.body.document.id}/preview`).set('Range', 'bytes=0-9').expect(403);
+    await stranger.agent.get(`/api/documents/${pdfRes.body.document.id}/download`).expect(403);
+  });
+
+  it('12. Supports HTTP Range streaming for video playback while enforcing VIEW vs DOWNLOAD and immediate revocation', async () => {
+    const owner = await registerAgent('Owner', 'range-owner@trustvault.test');
+    const viewer = await registerAgent('Viewer', 'range-viewer@trustvault.test');
+
+    const videoPayload = '0123456789abcdefghijklmnopqrstuvwxyz';
+    const uploadRes = await owner.agent
+      .post('/api/documents/upload')
+      .attach('file', Buffer.from(videoPayload, 'utf8'), {
+        filename: 'clip.mp4',
+        contentType: 'video/mp4',
+      });
+    expect(uploadRes.status).toBe(201);
+    const videoId = uploadRes.body.document.id;
+
+    // Share video with VIEW permission
+    await owner.agent
+      .post(`/api/documents/${videoId}/share`)
+      .send({ userId: viewer.user.id, permission: 'VIEW' })
+      .expect(201);
+
+    // VIEW user can stream video via HTTP Range requests (206 Partial Content)
+    const rangeRes = await viewer.agent
+      .get(`/api/documents/${videoId}/preview`)
+      .set('Range', 'bytes=0-9');
+    expect(rangeRes.status).toBe(206);
+    expect(rangeRes.headers['accept-ranges']).toBe('bytes');
+    expect(rangeRes.headers['content-range']).toBe(`bytes 0-9/${videoPayload.length}`);
+    expect(Buffer.from(rangeRes.body).toString('utf8')).toBe('0123456789');
+
+    // VIEW user cannot download original video
+    await viewer.agent.get(`/api/documents/${videoId}/download`).expect(403);
+
+    // Owner revokes access; subsequent Range chunk requests immediately fail with 403
+    await owner.agent.delete(`/api/documents/${videoId}/share/${viewer.user.id}`).expect(200);
+    await viewer.agent
+      .get(`/api/documents/${videoId}/preview`)
+      .set('Range', 'bytes=10-19')
+      .expect(403);
+  });
+
+  it('13. Enforces duplicate share prevention and owner-only permission updates', async () => {
+    const owner = await registerAgent('Owner', 'dup-owner@trustvault.test');
+    const recipient = await registerAgent('Recipient', 'dup-user@trustvault.test');
+
+    const doc = await uploadSampleDocument(owner.agent, 'contract.pdf', '%PDF-1.4');
+
+    // Initial share
+    await owner.agent
+      .post(`/api/documents/${doc.id}/share`)
+      .send({ userId: recipient.user.id, permission: 'VIEW' })
+      .expect(201);
+
+    // Duplicate share must be rejected with 409 Conflict
+    const dupRes = await owner.agent
+      .post(`/api/documents/${doc.id}/share`)
+      .send({ userId: recipient.user.id, permission: 'VIEW' });
+    expect(dupRes.status).toBe(409);
+
+    // Non-owner cannot update permission
+    await recipient.agent
+      .patch(`/api/documents/${doc.id}/share/${recipient.user.id}`)
+      .send({ permission: 'DOWNLOAD' })
+      .expect(403);
+
+    // Owner updates VIEW -> DOWNLOAD
+    const updateRes = await owner.agent
+      .patch(`/api/documents/${doc.id}/share/${recipient.user.id}`)
+      .send({ permission: 'DOWNLOAD' });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.permission.permission).toBe('DOWNLOAD');
+
+    // Recipient can now download
+    await recipient.agent.get(`/api/documents/${doc.id}/download`).expect(200);
+  });
+
+  it('14. Development demo accounts seed cleanly in dev/test, refuse production, and execute end-to-end sharing workflow', async () => {
+    const created = await seedDevAccounts();
+    expect(created).toBe(3);
+
+    // Idempotent second run creates 0 duplicates
+    const secondRun = await seedDevAccounts();
+    expect(secondRun).toBe(0);
+
+    // Production guard check
+    const prevNodeEnv = env.NODE_ENV;
+    env.NODE_ENV = 'production';
+    await expect(seedDevAccounts()).rejects.toThrow(/production/i);
+    env.NODE_ENV = prevNodeEnv;
+
+    const ownerAgent = request.agent(app);
+    const userAAgent = request.agent(app);
+    const userBAgent = request.agent(app);
+
+    const ownerLogin = await ownerAgent
+      .post('/api/auth/login')
+      .send({ email: 'owner@trustvault.test', password: 'Owner@123' });
+    expect(ownerLogin.status).toBe(200);
+
+    const userALogin = await userAAgent
+      .post('/api/auth/login')
+      .send({ email: 'user1@trustvault.test', password: 'User@123' });
+    expect(userALogin.status).toBe(200);
+
+    const userBLogin = await userBAgent
+      .post('/api/auth/login')
+      .send({ email: 'user2@trustvault.test', password: 'User@123' });
+    expect(userBLogin.status).toBe(200);
+
+    const pdf = (
+      await ownerAgent
+        .post('/api/documents/upload')
+        .attach('file', Buffer.from('%PDF-1.4\nDemo PDF'), { filename: 'policy.pdf', contentType: 'application/pdf' })
+    ).body.document;
+
+    const img = (
+      await ownerAgent
+        .post('/api/documents/upload')
+        .attach('file', Buffer.from('PNGDATA'), { filename: 'badge.png', contentType: 'image/png' })
+    ).body.document;
+
+    const vid = (
+      await ownerAgent
+        .post('/api/documents/upload')
+        .attach('file', Buffer.from('MP4VIDEODATA'), { filename: 'walkthrough.mp4', contentType: 'video/mp4' })
+    ).body.document;
+
+    // Owner shares PDF with User A (VIEW), Image with User A (DOWNLOAD), Video with User B (VIEW)
+    await ownerAgent.post(`/api/documents/${pdf.id}/share`).send({ userId: userALogin.body.user.id, permission: 'VIEW' }).expect(201);
+    await ownerAgent.post(`/api/documents/${img.id}/share`).send({ userId: userALogin.body.user.id, permission: 'DOWNLOAD' }).expect(201);
+    await ownerAgent.post(`/api/documents/${vid.id}/share`).send({ userId: userBLogin.body.user.id, permission: 'VIEW' }).expect(201);
+
+    // User A sees 2 shared files, previews PDF, denied PDF download, downloads image
+    const sharedA = await userAAgent.get('/api/documents/shared');
+    expect(sharedA.status).toBe(200);
+    expect(sharedA.body.documents).toHaveLength(2);
+    await userAAgent.get(`/api/documents/${pdf.id}/preview`).expect(200);
+    await userAAgent.get(`/api/documents/${pdf.id}/download`).expect(403);
+    await userAAgent.get(`/api/documents/${img.id}/download`).expect(200);
+
+    // User B previews video, then Owner revokes access and User B immediately loses access
+    await userBAgent.get(`/api/documents/${vid.id}/preview`).set('Range', 'bytes=0-4').expect(206);
+    await ownerAgent.delete(`/api/documents/${vid.id}/share/${userBLogin.body.user.id}`).expect(200);
+    await userBAgent.get(`/api/documents/${vid.id}/preview`).expect(403);
   });
 });

@@ -17,10 +17,40 @@ import { UploadModal } from '../components/UploadModal';
 import { ShareModal } from '../components/ShareModal';
 import { PreviewModal } from '../components/PreviewModal';
 import { FileTypeIcon } from '../components/FileIcon';
+import { MediaThumbnail } from '../components/MediaThumbnail';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatBytes, formatDateTime, formatActionLabel } from '../utils/format';
 import { downloadDocument } from '../utils/download';
+
+function AnimatedCounter({ value }) {
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    const target = Number(value || 0);
+    if (target === 0) {
+      setDisplay(0);
+      return;
+    }
+    const duration = 450;
+    const start = performance.now();
+    let frameId;
+
+    const tick = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(target * eased));
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      }
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [value]);
+
+  return <>{display}</>;
+}
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -105,7 +135,7 @@ export function DashboardPage() {
             {/* Overview Cards */}
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {/* Storage Overview */}
-              <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm">
+              <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm card-hover-lift animate-card-enter">
                 <div className="flex items-center justify-between mb-4">
                   <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Storage Overview
@@ -131,7 +161,10 @@ export function DashboardPage() {
               </div>
 
               {/* Total Documents */}
-              <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm flex flex-col justify-between">
+              <div
+                className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm flex flex-col justify-between card-hover-lift animate-card-enter"
+                style={{ animationDelay: '60ms' }}
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Total Documents
@@ -141,7 +174,9 @@ export function DashboardPage() {
                   </div>
                 </div>
                 <div className="my-3">
-                  <p className="text-3xl font-bold text-[#1F2937]">{summary?.totalDocuments ?? 0}</p>
+                  <p className="text-3xl font-bold text-[#1F2937]">
+                    <AnimatedCounter value={summary?.totalDocuments ?? 0} />
+                  </p>
                   <p className="text-xs text-gray-500 mt-1">
                     {summary?.trashedDocuments ?? 0} in Trash
                   </p>
@@ -155,7 +190,10 @@ export function DashboardPage() {
               </div>
 
               {/* Shared Documents */}
-              <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm flex flex-col justify-between">
+              <div
+                className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm flex flex-col justify-between card-hover-lift animate-card-enter"
+                style={{ animationDelay: '120ms' }}
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Shared Documents
@@ -166,12 +204,16 @@ export function DashboardPage() {
                 </div>
                 <div className="my-3 flex items-baseline gap-6">
                   <div>
-                    <p className="text-3xl font-bold text-[#1F2937]">{summary?.sharedWithMeCount ?? 0}</p>
+                    <p className="text-3xl font-bold text-[#1F2937]">
+                      <AnimatedCounter value={summary?.sharedWithMeCount ?? 0} />
+                    </p>
                     <p className="text-xs text-gray-500">Shared with me</p>
                   </div>
                   <div className="h-8 w-px bg-[#E5E7EB]" />
                   <div>
-                    <p className="text-3xl font-bold text-[#047857]">{summary?.sharedByMeCount ?? 0}</p>
+                    <p className="text-3xl font-bold text-[#047857]">
+                      <AnimatedCounter value={summary?.sharedByMeCount ?? 0} />
+                    </p>
                     <p className="text-xs text-gray-500">Shared by me</p>
                   </div>
                 </div>
@@ -214,7 +256,7 @@ export function DashboardPage() {
                         className="flex items-center justify-between gap-3 px-6 py-3.5 hover:bg-[#F8F8F0]/60 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
+                          <MediaThumbnail doc={doc} compact onClick={() => setPreviewDoc(doc)} />
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-[#1F2937] truncate">
                               {doc.name}

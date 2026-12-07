@@ -5,7 +5,7 @@ import path from 'node:path';
 import express from 'express';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
-import { uploadMiddleware } from '../middleware/upload.js';
+import { uploadMiddleware, resolveNormalizedMimeType } from '../middleware/upload.js';
 import { authorizeDocumentAccess } from '../services/accessService.js';
 import { recordAuditEvent } from '../services/auditService.js';
 import { env } from '../config/env.js';
@@ -284,6 +284,7 @@ router.post('/upload', uploadMiddleware.single('file'), async (req, res, next) =
     const checksumSha256 = await computeFileSha256(uploadedFile.path);
     const displayName = sanitizeDisplayName(req.body?.name || uploadedFile.originalname);
     const originalName = sanitizeDisplayName(uploadedFile.originalname);
+    const normalizedMimeType = resolveNormalizedMimeType(uploadedFile.originalname, uploadedFile.mimetype);
 
     const createdDoc = await prisma.$transaction(async (tx) => {
       const doc = await tx.document.create({
@@ -291,7 +292,7 @@ router.post('/upload', uploadMiddleware.single('file'), async (req, res, next) =
           ownerId: req.user.id,
           name: displayName,
           originalName,
-          mimeType: uploadedFile.mimetype || 'application/octet-stream',
+          mimeType: normalizedMimeType,
           size: BigInt(uploadedFile.size),
           storageKey: uploadedFile.filename,
           checksumSha256,
@@ -349,7 +350,7 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-// Inline document preview (VIEW, DOWNLOAD, OWNER)
+// Inline document preview & authorized HTTP Range streaming (VIEW, DOWNLOAD, OWNER)
 router.get('/:id/preview', async (req, res, next) => {
   try {
     const auth = await authorizeDocumentAccess({
@@ -363,45 +364,110 @@ router.get('/:id/preview', async (req, res, next) => {
     }
 
     const filePath = resolveStoragePath(auth.doc.storageKey);
-    await fsp.access(filePath, fs.constants.R_OK);
+    const stat = await fsp.stat(filePath);
+    const fileSize = stat.size;
+    const rangeHeader = req.headers.range;
+    const isThumbnail = req.query.thumbnail === '1';
 
-    const idempotencyKey = req.get('X-Idempotency-Key') || null;
+    let start = 0;
+    let end = fileSize > 0 ? fileSize - 1 : 0;
+    let isRangeRequest = false;
 
-    await prisma.$transaction(async (tx) => {
-      await tx.document.update({
-        where: { id: auth.doc.id },
-        data: { lastAccessedAt: new Date() },
-      });
+    if (rangeHeader) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+      if (!match || (match[1] === '' && match[2] === '')) {
+        res.setHeader('Content-Range', `bytes */${fileSize}`);
+        return res.status(416).json({ error: 'Invalid Range header' });
+      }
+      if (match[1] === '') {
+        const suffixLength = Number(match[2]);
+        start = Math.max(fileSize - suffixLength, 0);
+        end = Math.max(fileSize - 1, 0);
+      } else {
+        start = Number(match[1]);
+        end = match[2] ? Math.min(Number(match[2]), Math.max(fileSize - 1, 0)) : Math.max(fileSize - 1, 0);
+      }
 
-      await recordAuditEvent(
-        {
-          actorId: req.user.id,
-          actorSnapshot: `${req.user.email} (${req.user.id})`,
-          action: 'DOCUMENT_ACCESS',
-          documentId: auth.doc.id,
-          documentIdSnapshot: auth.doc.id,
-          documentNameSnapshot: auth.doc.name,
-          metadata: {
-            mode: 'preview',
-            role: auth.role,
-          },
-          idempotencyKey,
-        },
-        tx
-      );
-    });
+      if (Number.isNaN(start) || Number.isNaN(end) || start > end || (fileSize > 0 && start >= fileSize)) {
+        res.setHeader('Content-Range', `bytes */${fileSize}`);
+        return res.status(416).json({ error: 'Requested range not satisfiable' });
+      }
+      isRangeRequest = true;
+    }
+
+    if (!isThumbnail) {
+      const idempotencyKey = req.get('X-Idempotency-Key') || null;
+      let shouldRecordAudit = true;
+
+      if (isRangeRequest) {
+        if (start > 0) {
+          shouldRecordAudit = false;
+        } else {
+          const recentAccess = await prisma.auditLog.findFirst({
+            where: {
+              actorId: req.user.id,
+              documentId: auth.doc.id,
+              action: 'DOCUMENT_ACCESS',
+              createdAt: { gte: new Date(Date.now() - 5000) },
+            },
+            select: { id: true },
+          });
+          if (recentAccess) {
+            shouldRecordAudit = false;
+          }
+        }
+      }
+
+      if (shouldRecordAudit) {
+        await prisma.$transaction(async (tx) => {
+          await tx.document.update({
+            where: { id: auth.doc.id },
+            data: { lastAccessedAt: new Date() },
+          });
+
+          await recordAuditEvent(
+            {
+              actorId: req.user.id,
+              actorSnapshot: `${req.user.email} (${req.user.id})`,
+              action: 'DOCUMENT_ACCESS',
+              documentId: auth.doc.id,
+              documentIdSnapshot: auth.doc.id,
+              documentNameSnapshot: auth.doc.name,
+              metadata: {
+                mode: isRangeRequest ? 'stream' : 'preview',
+                role: auth.role,
+              },
+              idempotencyKey,
+            },
+            tx
+          );
+        });
+      }
+    }
 
     res.setHeader('Content-Type', auth.doc.mimeType || 'application/octet-stream');
     res.setHeader('Content-Disposition', buildContentDisposition('inline', auth.doc.name));
+    res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-TrustVault-Role', auth.role);
 
+    if (isRangeRequest && fileSize > 0) {
+      const chunkSize = end - start + 1;
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
+      res.setHeader('Content-Length', String(chunkSize));
+      const stream = fs.createReadStream(filePath, { start, end });
+      stream.on('error', next);
+      return stream.pipe(res);
+    }
+
+    res.setHeader('Content-Length', String(fileSize));
     const stream = fs.createReadStream(filePath);
     stream.on('error', next);
-    stream.pipe(res);
+    return stream.pipe(res);
   } catch (err) {
     if (err?.code === 'ENOENT') {
       return res.status(404).json({ error: 'Stored file missing on server' });
@@ -690,7 +756,7 @@ router.get('/:id/permissions', async (req, res, next) => {
   }
 });
 
-// Grant or update sharing permission (OWNER only)
+// Grant sharing permission (OWNER only, prevents duplicates)
 router.post('/:id/share', async (req, res, next) => {
   try {
     const auth = await authorizeDocumentAccess({
@@ -726,19 +792,24 @@ router.post('/:id/share', async (req, res, next) => {
       return res.status(404).json({ error: 'Recipient user not found' });
     }
 
+    const existingPerm = await prisma.documentPermission.findUnique({
+      where: {
+        documentId_userId: {
+          documentId: auth.doc.id,
+          userId: targetUser.id,
+        },
+      },
+    });
+
+    if (existingPerm) {
+      return res.status(409).json({
+        error: `${targetUser.name} already has ${existingPerm.permission} access. Update or revoke their permission from the list below.`,
+      });
+    }
+
     const savedPermission = await prisma.$transaction(async (tx) => {
-      const perm = await tx.documentPermission.upsert({
-        where: {
-          documentId_userId: {
-            documentId: auth.doc.id,
-            userId: targetUser.id,
-          },
-        },
-        update: {
-          permission,
-          grantedById: req.user.id,
-        },
-        create: {
+      const perm = await tx.documentPermission.create({
+        data: {
           documentId: auth.doc.id,
           userId: targetUser.id,
           grantedById: req.user.id,
@@ -771,6 +842,84 @@ router.post('/:id/share', async (req, res, next) => {
     });
 
     return res.status(201).json({ permission: savedPermission });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update existing sharing permission (OWNER only)
+router.patch('/:id/share/:targetUserId', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const { targetUserId } = req.params;
+    const permission = req.body?.permission;
+    const idempotencyKey = req.get('X-Idempotency-Key') || null;
+
+    if (permission !== 'VIEW' && permission !== 'DOWNLOAD') {
+      return res.status(400).json({ error: 'Permission must be VIEW or DOWNLOAD' });
+    }
+
+    const existing = await prisma.documentPermission.findUnique({
+      where: {
+        documentId_userId: {
+          documentId: auth.doc.id,
+          userId: targetUserId,
+        },
+      },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: 'Active sharing permission not found' });
+    }
+
+    if (existing.permission === permission) {
+      return res.json({ permission: existing });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const perm = await tx.documentPermission.update({
+        where: { id: existing.id },
+        data: { permission, grantedById: req.user.id },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+        },
+      });
+
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'DOCUMENT_SHARE',
+          documentId: auth.doc.id,
+          documentIdSnapshot: auth.doc.id,
+          documentNameSnapshot: auth.doc.name,
+          metadata: {
+            targetUserId: existing.user.id,
+            targetUserEmail: existing.user.email,
+            updatedFrom: existing.permission,
+            permission,
+          },
+          idempotencyKey,
+        },
+        tx
+      );
+
+      return perm;
+    });
+
+    return res.json({ permission: updated });
   } catch (err) {
     next(err);
   }

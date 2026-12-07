@@ -25,3 +25,11 @@ Built **TrustVault**, a secure cloud document management system using React, Vit
 ### Relevant Git Commits
 - `cc7f147` — `feat(backend): implement Express API, PostgreSQL Prisma schema, private storage, and SHA-256 audit ledger`
 - `d5cdd14` — `feat(frontend): build emerald green TrustVault React UI with drive, sharing, and audit pages`
+
+## 2026-12-07 (Part 2) — Media Support, Grant Access Fixes, Dev Seed Accounts & Animations
+
+### Improvements Implemented
+- **Image & Video Support:** Added MIME normalization (`JPG/JPEG`, `PNG`, `GIF`, `WEBP`, `MP4`, `WEBM`, `MOV`, `PDF`, `Word`, `Excel`, `PowerPoint`), authorized HTTP `206 Partial Content` Range streaming in [documents.js](file:///c:/Users/bajis/Desktop/TrustVault/backend/src/routes/documents.js), authorized grid thumbnails in [MediaThumbnail.jsx](file:///c:/Users/bajis/Desktop/TrustVault/frontend/src/components/MediaThumbnail.jsx), and zoom/fit-to-screen + HTML5 `<video>` controls in [PreviewModal.jsx](file:///c:/Users/bajis/Desktop/TrustVault/frontend/src/components/PreviewModal.jsx).
+- **Grant Access Fixes:** Fixed search/selection ergonomics (`1+` char search, exact-email auto-resolve, clear loading/error/toast feedback), enforced duplicate share prevention (`409 Conflict`), and added owner-only permission updates (`PATCH /api/documents/:id/share/:targetUserId`) in [ShareModal.jsx](file:///c:/Users/bajis/Desktop/TrustVault/frontend/src/components/ShareModal.jsx) and [documents.js](file:///c:/Users/bajis/Desktop/TrustVault/backend/src/routes/documents.js).
+- **Development-Only Test Accounts:** Added hashed dev seeding (`owner@trustvault.test`, `user1@trustvault.test`, `user2@trustvault.test`) guarded against production in [seedDevAccounts.js](file:///c:/Users/bajis/Desktop/TrustVault/backend/src/services/seedDevAccounts.js).
+- **Animations:** Added `prefers-reduced-motion`-aware CSS transitions, animated dashboard counters, collapsible sidebar transitions, and real `XMLHttpRequest` upload progress tracking.

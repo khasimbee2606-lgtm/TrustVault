@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Eye, Download, Lock, Users, Search } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { PreviewModal } from '../components/PreviewModal';
-import { FileTypeIcon } from '../components/FileIcon';
+import { MediaThumbnail } from '../components/MediaThumbnail';
 import { apiRequest } from '../api/client';
 import { formatBytes, formatShortDate } from '../utils/format';
 import { downloadDocument } from '../utils/download';
@@ -100,7 +100,7 @@ export function SharedWithMePage() {
                     <tr key={doc.id} className="hover:bg-[#F8F8F0]/40">
                       <td className="py-3.5 px-5">
                         <div className="flex items-center gap-3">
-                          <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
+                          <MediaThumbnail doc={doc} compact onClick={() => setPreviewDoc(doc)} />
                           <div>
                             <p className="font-semibold text-[#1F2937]">{doc.name}</p>
                             <p className="text-xs text-gray-500">{formatBytes(doc.size)}</p>

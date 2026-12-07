@@ -1,7 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { UploadCloud, X, FileCheck2, AlertCircle } from 'lucide-react';
-import { apiRequest } from '../api/client';
+import { getApiBase } from '../api/client';
 import { formatBytes } from '../utils/format';
+
+const ACCEPTED_TYPES =
+  '.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.mov,.txt,.md,.json';
 
 export function UploadModal({ isOpen, onClose, onUploaded }) {
   const fileInputRef = useRef(null);
@@ -9,6 +12,7 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
   const [customName, setCustomName] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
 
   if (!isOpen) return null;
@@ -17,10 +21,11 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
     if (!picked) return;
     setFile(picked);
     setCustomName(picked.name);
+    setProgress(0);
     setError('');
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     if (!file) {
       setError('Please select a file to upload.');
@@ -28,50 +33,72 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
     }
 
     setUploading(true);
+    setProgress(0);
     setError('');
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      if (customName.trim()) {
-        formData.append('name', customName.trim());
+
+    const formData = new FormData();
+    formData.append('file', file);
+    if (customName.trim()) {
+      formData.append('name', customName.trim());
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${getApiBase()}/documents/upload`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('X-Idempotency-Key', `upload-${crypto.randomUUID()}`);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        setProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        data = {};
       }
 
-      const data = await apiRequest('/documents/upload', {
-        method: 'POST',
-        body: formData,
-        isFormData: true,
-        headers: {
-          'X-Idempotency-Key': `upload-${crypto.randomUUID()}`,
-        },
-      });
+      if (xhr.status >= 200 && xhr.status < 300) {
+        setProgress(100);
+        setUploading(false);
+        setFile(null);
+        setCustomName('');
+        onUploaded?.(data.document);
+        onClose();
+      } else {
+        setUploading(false);
+        setError(data.error || `Upload failed with status ${xhr.status}`);
+      }
+    };
 
-      setFile(null);
-      setCustomName('');
-      onUploaded?.(data.document);
-      onClose();
-    } catch (err) {
-      setError(err.message || 'Upload failed.');
-    } finally {
+    xhr.onerror = () => {
       setUploading(false);
-    }
+      setError('Network error occurred during upload.');
+    };
+
+    xhr.send(formData);
   };
 
   const handleClose = () => {
     if (uploading) return;
     setFile(null);
     setCustomName('');
+    setProgress(0);
     setError('');
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E5E7EB] shadow-xl overflow-hidden">
+      <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E5E7EB] shadow-xl overflow-hidden animate-modal-enter">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E7EB]">
           <div>
             <h2 className="text-lg font-bold text-[#1F2937]">Upload to Private Vault</h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Files are stored privately with SHA-256 integrity verification.
+              Supports PDF, Word, Excel, PowerPoint, Images (JPG/PNG/GIF/WEBP), and Videos (MP4/WEBM/MOV).
             </p>
           </div>
           <button
@@ -104,16 +131,17 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
                 selectFile(e.dataTransfer.files[0]);
               }
             }}
-            onClick={() => fileInputRef.current?.click()}
-            className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
+            onClick={() => !uploading && fileInputRef.current?.click()}
+            className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
               dragActive
-                ? 'border-[#047857] bg-[#D1FAE5]/30'
+                ? 'border-[#047857] bg-[#D1FAE5]/30 scale-[1.01]'
                 : 'border-[#E5E7EB] bg-[#F8F8F0]/60 hover:border-[#047857]/60'
             }`}
           >
             <input
               ref={fileInputRef}
               type="file"
+              accept={ACCEPTED_TYPES}
               className="hidden"
               onChange={(e) => selectFile(e.target.files?.[0])}
             />
@@ -124,7 +152,7 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
                 </div>
                 <p className="text-sm font-semibold text-[#1F2937] break-all">{file.name}</p>
                 <p className="text-xs text-gray-500">
-                  {formatBytes(file.size)} • {file.type || 'application/octet-stream'}
+                  {formatBytes(file.size)} • {file.type || 'Detected by extension'}
                 </p>
               </div>
             ) : (
@@ -133,9 +161,12 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
                   <UploadCloud className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-semibold text-[#1F2937]">
-                  Drop your document here, or <span className="text-[#047857] underline">browse</span>
+                  Drop your document or media here, or{' '}
+                  <span className="text-[#047857] underline">browse</span>
                 </p>
-                <p className="text-xs text-gray-500">Maximum size 25 MB • Private storage</p>
+                <p className="text-xs text-gray-500">
+                  Maximum size 100 MB • Private authorized storage
+                </p>
               </div>
             )}
           </div>
@@ -149,9 +180,25 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
                 type="text"
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
+                disabled={uploading}
                 className="w-full rounded-xl border border-[#E5E7EB] px-3.5 py-2 text-sm text-[#1F2937] focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
                 placeholder="Document name"
               />
+            </div>
+          )}
+
+          {uploading && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#064E3B]">
+                <span>Uploading to private vault...</span>
+                <span>{progress}%</span>
+              </div>
+              <div className="h-2.5 w-full rounded-full bg-[#F8F8F0] border border-[#E5E7EB] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#047857] to-[#064E3B] transition-all duration-200"
+                  style={{ width: `${Math.max(progress, 6)}%` }}
+                />
+              </div>
             </div>
           )}
 
@@ -169,7 +216,7 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
               disabled={!file || uploading}
               className="btn-emerald rounded-xl px-5 py-2 text-sm font-semibold cursor-pointer"
             >
-              {uploading ? 'Encrypting & Uploading...' : 'Upload Document'}
+              {uploading ? `Uploading (${progress}%)...` : 'Upload Document'}
             </button>
           </div>
         </form>

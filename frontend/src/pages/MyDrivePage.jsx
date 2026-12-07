@@ -1,0 +1,493 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import {
+  UploadCloud,
+  Search,
+  LayoutGrid,
+  List,
+  ArrowUpDown,
+  Eye,
+  Download,
+  Share2,
+  Pencil,
+  Trash2,
+  Star,
+  Info,
+  FolderOpen,
+} from 'lucide-react';
+import { AppLayout } from '../components/AppLayout';
+import { UploadModal } from '../components/UploadModal';
+import { ShareModal } from '../components/ShareModal';
+import { PreviewModal } from '../components/PreviewModal';
+import { FileDetailsModal } from '../components/FileDetailsModal';
+import { FileTypeIcon } from '../components/FileIcon';
+import { apiRequest } from '../api/client';
+import { formatBytes, formatShortDate } from '../utils/format';
+import { downloadDocument } from '../utils/download';
+
+export function MyDrivePage({ mode = 'drive' }) {
+  const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('date');
+  const [order, setOrder] = useState('desc');
+  const [viewMode, setViewMode] = useState('grid');
+
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [shareDoc, setShareDoc] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [detailsDoc, setDetailsDoc] = useState(null);
+  const [renamingDoc, setRenamingDoc] = useState(null);
+  const [renameValue, setRenameValue] = useState('');
+
+  const pageTitle =
+    mode === 'starred' ? 'Starred Files' : mode === 'recent' ? 'Recent Files' : 'My Drive';
+  const pageSubtitle =
+    mode === 'starred'
+      ? 'Documents you marked for quick access'
+      : mode === 'recent'
+      ? 'Recently accessed and uploaded documents'
+      : 'All private documents owned by you';
+
+  const loadDocuments = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set('q', search.trim());
+      params.set('sort', sort);
+      params.set('order', order);
+      if (mode === 'starred') params.set('starred', 'true');
+      if (mode === 'recent') params.set('recent', 'true');
+
+      const data = await apiRequest(`/documents?${params.toString()}`);
+      setDocuments(data.documents || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load documents');
+    } finally {
+      setLoading(false);
+    }
+  }, [search, sort, order, mode]);
+
+  useEffect(() => {
+    const t = setTimeout(loadDocuments, 180);
+    return () => clearTimeout(t);
+  }, [loadDocuments]);
+
+  const handleToggleStar = async (doc) => {
+    try {
+      await apiRequest(`/documents/${doc.id}`, {
+        method: 'PATCH',
+        body: { isStarred: !doc.isStarred },
+      });
+      loadDocuments();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleRenameSubmit = async (e) => {
+    e.preventDefault();
+    if (!renamingDoc || !renameValue.trim()) return;
+    try {
+      await apiRequest(`/documents/${renamingDoc.id}`, {
+        method: 'PATCH',
+        body: { name: renameValue.trim() },
+      });
+      setRenamingDoc(null);
+      setRenameValue('');
+      loadDocuments();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDelete = async (doc) => {
+    try {
+      await apiRequest(`/documents/${doc.id}`, {
+        method: 'DELETE',
+        headers: { 'X-Idempotency-Key': `trash-${doc.id}-${Date.now()}` },
+      });
+      loadDocuments();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDownload = async (doc) => {
+    try {
+      await downloadDocument(doc);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <AppLayout onQuickUpload={() => setUploadOpen(true)}>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#064E3B]">{pageTitle}</h1>
+            <p className="text-sm text-gray-600 mt-0.5">{pageSubtitle}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUploadOpen(true)}
+            className="btn-emerald inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer"
+          >
+            <UploadCloud className="h-4 w-4" />
+            Upload Document
+          </button>
+        </div>
+
+        {/* Toolbar */}
+        <div className="rounded-2xl bg-white border border-[#E5E7EB] p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search documents by name..."
+              className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F8F0]/50 pl-10 pr-4 py-2 text-sm text-[#1F2937] focus:border-[#047857] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs sm:text-sm font-medium text-[#1F2937] focus:border-[#047857] focus:outline-none"
+            >
+              <option value="date">Sort by Date</option>
+              <option value="name">Sort by Name</option>
+              <option value="size">Sort by Size</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs sm:text-sm font-medium text-[#1F2937] hover:bg-gray-50 cursor-pointer"
+            >
+              <ArrowUpDown className="h-4 w-4 text-[#047857]" />
+              {order === 'asc' ? 'Asc' : 'Desc'}
+            </button>
+
+            <div className="inline-flex rounded-xl border border-[#E5E7EB] bg-[#F8F8F0] p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
+                  viewMode === 'grid' ? 'bg-white text-[#047857] shadow-sm' : 'text-gray-500'
+                }`}
+                aria-label="Grid view"
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
+                  viewMode === 'list' ? 'bg-white text-[#047857] shadow-sm' : 'text-gray-500'
+                }`}
+                aria-label="List view"
+              >
+                <List className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-[#DC2626]">
+            {error}
+          </div>
+        )}
+
+        {/* Content */}
+        {loading ? (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n} className="h-40 rounded-2xl bg-white border border-[#E5E7EB] animate-pulse" />
+            ))}
+          </div>
+        ) : documents.length === 0 ? (
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-12 text-center shadow-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D1FAE5] text-[#047857] mb-3">
+              <FolderOpen className="h-6 w-6" />
+            </div>
+            <h3 className="font-bold text-[#1F2937]">No documents found</h3>
+            <p className="text-sm text-gray-500 mt-1">
+              {search
+                ? 'Try clearing your search filter.'
+                : 'Upload a file to store it securely in your private TrustVault.'}
+            </p>
+          </div>
+        ) : viewMode === 'grid' ? (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {documents.map((doc) => (
+              <div
+                key={doc.id}
+                className="group rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-sm hover:shadow-md hover:border-[#047857]/40 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStar(doc)}
+                      title={doc.isStarred ? 'Remove star' : 'Star document'}
+                      className="rounded-lg p-1.5 text-gray-400 hover:bg-[#F8F8F0] cursor-pointer"
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          doc.isStarred ? 'fill-amber-400 text-amber-400' : 'text-gray-400'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <h3
+                    onClick={() => setPreviewDoc(doc)}
+                    className="mt-4 font-semibold text-[#1F2937] text-sm truncate cursor-pointer hover:text-[#047857]"
+                    title={doc.name}
+                  >
+                    {doc.name}
+                  </h3>
+                  <div className="mt-1 flex items-center justify-between text-xs text-gray-500">
+                    <span>{formatBytes(doc.size)}</span>
+                    <span>{formatShortDate(doc.createdAt)}</span>
+                  </div>
+                  {doc.sharedCount > 0 && (
+                    <span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-[#D1FAE5]/70 px-2.5 py-0.5 text-[11px] font-semibold text-[#064E3B]">
+                      Shared with {doc.sharedCount}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDoc(doc)}
+                    title="Preview"
+                    className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload(doc)}
+                    title="Download"
+                    className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                  >
+                    <Download className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShareDoc(doc)}
+                    title="Share & Permissions"
+                    className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                  >
+                    <Share2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenamingDoc(doc);
+                      setRenameValue(doc.name);
+                    }}
+                    title="Rename"
+                    className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDetailsDoc(doc)}
+                    title="File Details"
+                    className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                  >
+                    <Info className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(doc)}
+                    title="Move to Trash"
+                    className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] shadow-sm overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#E5E7EB] bg-[#F8F8F0]/70 text-xs font-semibold uppercase text-gray-500">
+                  <th className="py-3 px-4">Document</th>
+                  <th className="py-3 px-4">Size</th>
+                  <th className="py-3 px-4">Uploaded</th>
+                  <th className="py-3 px-4">Sharing</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E7EB] text-sm">
+                {documents.map((doc) => (
+                  <tr key={doc.id} className="hover:bg-[#F8F8F0]/40">
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc(doc)}
+                          className="font-semibold text-[#1F2937] hover:text-[#047857] truncate max-w-xs text-left cursor-pointer"
+                        >
+                          {doc.name}
+                        </button>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-gray-600 whitespace-nowrap">{formatBytes(doc.size)}</td>
+                    <td className="py-3 px-4 text-gray-600 whitespace-nowrap">{formatShortDate(doc.createdAt)}</td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {doc.sharedCount > 0 ? (
+                        <span className="rounded-full bg-[#D1FAE5] px-2.5 py-0.5 text-xs font-semibold text-[#064E3B]">
+                          Shared ({doc.sharedCount})
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-400">Private</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStar(doc)}
+                          className="rounded-lg p-1.5 hover:bg-gray-100 cursor-pointer"
+                          title="Star"
+                        >
+                          <Star
+                            className={`h-4 w-4 ${
+                              doc.isStarred ? 'fill-amber-400 text-amber-400' : 'text-gray-400'
+                            }`}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc(doc)}
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                          title="Preview"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(doc)}
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                          title="Download"
+                        >
+                          <Download className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShareDoc(doc)}
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                          title="Share"
+                        >
+                          <Share2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenamingDoc(doc);
+                            setRenameValue(doc.name);
+                          }}
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                          title="Rename"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDetailsDoc(doc)}
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-[#D1FAE5]/60 hover:text-[#047857] cursor-pointer"
+                          title="Details"
+                        >
+                          <Info className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(doc)}
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+                          title="Move to Trash"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Rename Modal */}
+      {renamingDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <form
+            onSubmit={handleRenameSubmit}
+            className="w-full max-w-md rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-xl space-y-4"
+          >
+            <h2 className="text-lg font-bold text-[#1F2937]">Rename Document</h2>
+            <input
+              type="text"
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              autoFocus
+              className="w-full rounded-xl border border-[#E5E7EB] px-3.5 py-2.5 text-sm text-[#1F2937] focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRenamingDoc(null)}
+                className="rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-emerald rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer"
+              >
+                Save Name
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <UploadModal
+        isOpen={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onUploaded={loadDocuments}
+      />
+      <ShareModal
+        document={shareDoc}
+        onClose={() => setShareDoc(null)}
+        onUpdated={loadDocuments}
+      />
+      <PreviewModal
+        document={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        onDownload={handleDownload}
+      />
+      <FileDetailsModal
+        document={detailsDoc}
+        onClose={() => setDetailsDoc(null)}
+      />
+    </AppLayout>
+  );
+}

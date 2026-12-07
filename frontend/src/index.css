@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --color-tv-primary: #047857;
+  --color-tv-dark: #064E3B;
+  --color-tv-light: #D1FAE5;
+  --color-tv-bg: #F8F8F0;
+  --color-tv-card: #FFFFFF;
+  --color-tv-text: #1F2937;
+  --color-tv-border: #E5E7EB;
+  --color-tv-success: #16A34A;
+  --color-tv-danger: #DC2626;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: #F8F8F0;
+    color: #1F2937;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.btn-emerald {
+  background: linear-gradient(135deg, #047857 0%, #064E3B 100%);
+  color: #FFFFFF;
+  transition: all 0.2s ease;
+}
+
+.btn-emerald:hover:not(:disabled) {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 6px 16px -4px rgba(4, 120, 87, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-emerald:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-emerald:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

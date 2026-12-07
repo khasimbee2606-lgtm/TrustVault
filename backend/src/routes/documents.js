@@ -1,0 +1,841 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import express from 'express';
+import { prisma } from '../lib/prisma.js';
+import { requireAuth } from '../middleware/auth.js';
+import { uploadMiddleware } from '../middleware/upload.js';
+import { authorizeDocumentAccess } from '../services/accessService.js';
+import { recordAuditEvent } from '../services/auditService.js';
+import { env } from '../config/env.js';
+
+const router = express.Router();
+
+router.use(requireAuth);
+
+function resolveStoragePath(storageKey) {
+  const safeKey = path.basename(storageKey);
+  const baseDir = path.resolve(env.UPLOAD_DIR);
+  const resolved = path.resolve(baseDir, safeKey);
+  if (!resolved.startsWith(baseDir + path.sep)) {
+    throw new Error('Invalid storage path');
+  }
+  return resolved;
+}
+
+function sanitizeDisplayName(rawName) {
+  return String(rawName || 'untitled')
+    .replace(/[\\/\0\r\n]/g, '_')
+    .trim()
+    .slice(0, 200) || 'untitled';
+}
+
+function buildContentDisposition(dispositionType, filename) {
+  const asciiFallback = sanitizeDisplayName(filename).replace(/[^\x20-\x7E]/g, '_').replace(/"/g, "'");
+  const encoded = encodeURIComponent(filename);
+  return `${dispositionType}; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
+}
+
+function computeFileSha256(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    const stream = fs.createReadStream(filePath);
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+    stream.on('error', reject);
+  });
+}
+
+function serializeDocument(doc, role = 'OWNER') {
+  return {
+    id: doc.id,
+    name: doc.name,
+    originalName: doc.originalName,
+    mimeType: doc.mimeType,
+    size: Number(doc.size),
+    checksumSha256: doc.checksumSha256,
+    isStarred: doc.isStarred,
+    isTrashed: doc.isTrashed,
+    trashedAt: doc.trashedAt,
+    lastAccessedAt: doc.lastAccessedAt,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+    role,
+    owner: doc.owner
+      ? { id: doc.owner.id, name: doc.owner.name, email: doc.owner.email }
+      : undefined,
+    sharedCount: doc._count?.permissions ?? undefined,
+  };
+}
+
+// Dashboard summary
+router.get('/dashboard', async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+
+    const [
+      usageAgg,
+      totalDocuments,
+      trashedDocuments,
+      sharedByMeCount,
+      sharedWithMeCount,
+      recentFiles,
+      ownedDocIds,
+    ] = await Promise.all([
+      prisma.document.aggregate({
+        where: { ownerId: userId },
+        _sum: { size: true },
+      }),
+      prisma.document.count({
+        where: { ownerId: userId, isTrashed: false },
+      }),
+      prisma.document.count({
+        where: { ownerId: userId, isTrashed: true },
+      }),
+      prisma.document.count({
+        where: {
+          ownerId: userId,
+          isTrashed: false,
+          permissions: { some: {} },
+        },
+      }),
+      prisma.documentPermission.count({
+        where: {
+          userId,
+          document: { isTrashed: false },
+        },
+      }),
+      prisma.document.findMany({
+        where: { ownerId: userId, isTrashed: false },
+        orderBy: { createdAt: 'desc' },
+        take: 6,
+        include: { _count: { select: { permissions: true } } },
+      }),
+      prisma.document.findMany({
+        where: { ownerId: userId },
+        select: { id: true },
+      }),
+    ]);
+
+    const docIds = ownedDocIds.map((d) => d.id);
+
+    const recentActivity = await prisma.auditLog.findMany({
+      where: {
+        OR: [
+          { actorId: userId },
+          ...(docIds.length > 0 ? [{ documentId: { in: docIds } }] : []),
+        ],
+      },
+      orderBy: { sequence: 'desc' },
+      take: 8,
+      include: {
+        actor: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    return res.json({
+      storageUsed: Number(usageAgg._sum.size || 0),
+      storageQuota: Number(req.user.storageQuota),
+      totalDocuments,
+      trashedDocuments,
+      sharedByMeCount,
+      sharedWithMeCount,
+      recentFiles: recentFiles.map((d) => serializeDocument(d, 'OWNER')),
+      recentActivity,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// List owned non-trashed documents
+router.get('/', async (req, res, next) => {
+  try {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const sort = req.query.sort === 'name' || req.query.sort === 'size' ? req.query.sort : 'date';
+    const order = req.query.order === 'asc' ? 'asc' : 'desc';
+    const starredOnly = req.query.starred === 'true';
+    const recentOnly = req.query.recent === 'true';
+
+    let orderBy;
+    if (sort === 'name') {
+      orderBy = { name: order };
+    } else if (sort === 'size') {
+      orderBy = { size: order };
+    } else if (recentOnly) {
+      orderBy = [{ lastAccessedAt: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }];
+    } else {
+      orderBy = { createdAt: order };
+    }
+
+    const docs = await prisma.document.findMany({
+      where: {
+        ownerId: req.user.id,
+        isTrashed: false,
+        ...(starredOnly ? { isStarred: true } : {}),
+        ...(q
+          ? {
+              name: {
+                contains: q,
+                mode: 'insensitive',
+              },
+            }
+          : {}),
+      },
+      orderBy,
+      take: recentOnly ? 25 : undefined,
+      include: {
+        _count: { select: { permissions: true } },
+      },
+    });
+
+    return res.json({
+      documents: docs.map((d) => serializeDocument(d, 'OWNER')),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// List documents shared WITH the current user
+router.get('/shared', async (req, res, next) => {
+  try {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+
+    const permissions = await prisma.documentPermission.findMany({
+      where: {
+        userId: req.user.id,
+        document: {
+          isTrashed: false,
+          ...(q
+            ? {
+                name: {
+                  contains: q,
+                  mode: 'insensitive',
+                },
+              }
+            : {}),
+        },
+      },
+      include: {
+        document: {
+          include: {
+            owner: { select: { id: true, name: true, email: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const documents = permissions.map((p) => ({
+      ...serializeDocument(p.document, p.permission),
+      permission: p.permission,
+      sharedAt: p.createdAt,
+    }));
+
+    return res.json({ documents });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// List trashed documents owned by current user
+router.get('/trash', async (req, res, next) => {
+  try {
+    const docs = await prisma.document.findMany({
+      where: {
+        ownerId: req.user.id,
+        isTrashed: true,
+      },
+      orderBy: { trashedAt: 'desc' },
+    });
+
+    return res.json({
+      documents: docs.map((d) => serializeDocument(d, 'OWNER')),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Upload a document to private storage
+router.post('/upload', uploadMiddleware.single('file'), async (req, res, next) => {
+  const uploadedFile = req.file;
+  if (!uploadedFile) {
+    return res.status(400).json({ error: 'No file provided for upload' });
+  }
+
+  try {
+    const idempotencyKey = req.get('X-Idempotency-Key') || null;
+    const usage = await prisma.document.aggregate({
+      where: { ownerId: req.user.id },
+      _sum: { size: true },
+    });
+
+    const currentUsed = Number(usage._sum.size || 0);
+    const quota = Number(req.user.storageQuota);
+
+    if (currentUsed + uploadedFile.size > quota) {
+      await fsp.unlink(uploadedFile.path).catch(() => {});
+      return res.status(413).json({ error: 'Storage quota exceeded' });
+    }
+
+    const checksumSha256 = await computeFileSha256(uploadedFile.path);
+    const displayName = sanitizeDisplayName(req.body?.name || uploadedFile.originalname);
+    const originalName = sanitizeDisplayName(uploadedFile.originalname);
+
+    const createdDoc = await prisma.$transaction(async (tx) => {
+      const doc = await tx.document.create({
+        data: {
+          ownerId: req.user.id,
+          name: displayName,
+          originalName,
+          mimeType: uploadedFile.mimetype || 'application/octet-stream',
+          size: BigInt(uploadedFile.size),
+          storageKey: uploadedFile.filename,
+          checksumSha256,
+        },
+      });
+
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'DOCUMENT_UPLOAD',
+          documentId: doc.id,
+          documentIdSnapshot: doc.id,
+          documentNameSnapshot: doc.name,
+          metadata: {
+            mimeType: doc.mimeType,
+            size: Number(doc.size),
+            checksumSha256,
+          },
+          idempotencyKey,
+        },
+        tx
+      );
+
+      return doc;
+    });
+
+    return res.status(201).json({
+      document: serializeDocument(createdDoc, 'OWNER'),
+    });
+  } catch (err) {
+    await fsp.unlink(uploadedFile.path).catch(() => {});
+    next(err);
+  }
+});
+
+// Get authorized document metadata
+router.get('/:id', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'VIEW',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    return res.json({
+      document: serializeDocument(auth.doc, auth.role),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Inline document preview (VIEW, DOWNLOAD, OWNER)
+router.get('/:id/preview', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'VIEW',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const filePath = resolveStoragePath(auth.doc.storageKey);
+    await fsp.access(filePath, fs.constants.R_OK);
+
+    const idempotencyKey = req.get('X-Idempotency-Key') || null;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.document.update({
+        where: { id: auth.doc.id },
+        data: { lastAccessedAt: new Date() },
+      });
+
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'DOCUMENT_ACCESS',
+          documentId: auth.doc.id,
+          documentIdSnapshot: auth.doc.id,
+          documentNameSnapshot: auth.doc.name,
+          metadata: {
+            mode: 'preview',
+            role: auth.role,
+          },
+          idempotencyKey,
+        },
+        tx
+      );
+    });
+
+    res.setHeader('Content-Type', auth.doc.mimeType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', buildContentDisposition('inline', auth.doc.name));
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-TrustVault-Role', auth.role);
+
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', next);
+    stream.pipe(res);
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      return res.status(404).json({ error: 'Stored file missing on server' });
+    }
+    next(err);
+  }
+});
+
+// Document download (OWNER or DOWNLOAD permission only - strictly forbids VIEW)
+router.get('/:id/download', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'DOWNLOAD',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const filePath = resolveStoragePath(auth.doc.storageKey);
+    await fsp.access(filePath, fs.constants.R_OK);
+
+    const idempotencyKey = req.get('X-Idempotency-Key') || null;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.document.update({
+        where: { id: auth.doc.id },
+        data: { lastAccessedAt: new Date() },
+      });
+
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'DOCUMENT_DOWNLOAD',
+          documentId: auth.doc.id,
+          documentIdSnapshot: auth.doc.id,
+          documentNameSnapshot: auth.doc.name,
+          metadata: {
+            role: auth.role,
+            size: Number(auth.doc.size),
+          },
+          idempotencyKey,
+        },
+        tx
+      );
+    });
+
+    res.setHeader('Content-Type', auth.doc.mimeType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', buildContentDisposition('attachment', auth.doc.name));
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', next);
+    stream.pipe(res);
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      return res.status(404).json({ error: 'Stored file missing on server' });
+    }
+    next(err);
+  }
+});
+
+// Rename or star/unstar document (OWNER only)
+router.patch('/:id', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const updates = {};
+    let renamedFrom = null;
+    let renamedTo = null;
+
+    if (typeof req.body?.name === 'string') {
+      const cleaned = sanitizeDisplayName(req.body.name);
+      if (!cleaned) {
+        return res.status(400).json({ error: 'Document name cannot be empty' });
+      }
+      if (cleaned !== auth.doc.name) {
+        updates.name = cleaned;
+        renamedFrom = auth.doc.name;
+        renamedTo = cleaned;
+      }
+    }
+
+    if (typeof req.body?.isStarred === 'boolean') {
+      updates.isStarred = req.body.isStarred;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.json({ document: serializeDocument(auth.doc, 'OWNER') });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const doc = await tx.document.update({
+        where: { id: auth.doc.id },
+        data: updates,
+        include: { _count: { select: { permissions: true } } },
+      });
+
+      if (renamedTo) {
+        await recordAuditEvent(
+          {
+            actorId: req.user.id,
+            actorSnapshot: `${req.user.email} (${req.user.id})`,
+            action: 'DOCUMENT_RENAME',
+            documentId: doc.id,
+            documentIdSnapshot: doc.id,
+            documentNameSnapshot: doc.name,
+            metadata: { from: renamedFrom, to: renamedTo },
+          },
+          tx
+        );
+      }
+
+      return doc;
+    });
+
+    return res.json({ document: serializeDocument(updated, 'OWNER') });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Restore document from Trash (OWNER only)
+router.post('/:id/restore', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+      allowTrashedOwner: true,
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    if (!auth.doc.isTrashed) {
+      return res.json({ document: serializeDocument(auth.doc, 'OWNER') });
+    }
+
+    const restored = await prisma.$transaction(async (tx) => {
+      const doc = await tx.document.update({
+        where: { id: auth.doc.id },
+        data: { isTrashed: false, trashedAt: null },
+      });
+
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'DOCUMENT_RESTORE',
+          documentId: doc.id,
+          documentIdSnapshot: doc.id,
+          documentNameSnapshot: doc.name,
+        },
+        tx
+      );
+
+      return doc;
+    });
+
+    return res.json({ document: serializeDocument(restored, 'OWNER') });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Delete document (OWNER only: soft-delete to Trash, or permanent delete when ?permanent=true)
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+      allowTrashedOwner: true,
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const permanent = req.query.permanent === 'true';
+    const idempotencyKey = req.get('X-Idempotency-Key') || null;
+
+    if (permanent) {
+      const filePath = resolveStoragePath(auth.doc.storageKey);
+
+      await prisma.$transaction(async (tx) => {
+        await tx.document.delete({
+          where: { id: auth.doc.id },
+        });
+
+        await recordAuditEvent(
+          {
+            actorId: req.user.id,
+            actorSnapshot: `${req.user.email} (${req.user.id})`,
+            action: 'DOCUMENT_DELETE',
+            documentId: null,
+            documentIdSnapshot: auth.doc.id,
+            documentNameSnapshot: auth.doc.name,
+            metadata: { mode: 'permanent' },
+            idempotencyKey,
+          },
+          tx
+        );
+      });
+
+      await fsp.unlink(filePath).catch(() => {});
+      return res.json({ message: 'Document permanently deleted', mode: 'permanent' });
+    }
+
+    if (auth.doc.isTrashed) {
+      return res.json({ message: 'Document is already in Trash', mode: 'trash' });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      // Immediately revoke any active shares when moving to Trash
+      await tx.documentPermission.deleteMany({
+        where: { documentId: auth.doc.id },
+      });
+
+      await tx.document.update({
+        where: { id: auth.doc.id },
+        data: { isTrashed: true, trashedAt: new Date() },
+      });
+
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'DOCUMENT_DELETE',
+          documentId: auth.doc.id,
+          documentIdSnapshot: auth.doc.id,
+          documentNameSnapshot: auth.doc.name,
+          metadata: { mode: 'trash' },
+          idempotencyKey,
+        },
+        tx
+      );
+    });
+
+    return res.json({ message: 'Document moved to Trash', mode: 'trash' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// List active permissions for a document (OWNER only)
+router.get('/:id/permissions', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const permissions = await prisma.documentPermission.findMany({
+      where: { documentId: auth.doc.id },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return res.json({ permissions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Grant or update sharing permission (OWNER only)
+router.post('/:id/share', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const targetUserId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+    const permission = req.body?.permission;
+    const idempotencyKey = req.get('X-Idempotency-Key') || null;
+
+    if (!targetUserId) {
+      return res.status(400).json({ error: 'Target userId is required' });
+    }
+    if (targetUserId === req.user.id) {
+      return res.status(400).json({ error: 'You cannot share a document with yourself' });
+    }
+    if (permission !== 'VIEW' && permission !== 'DOWNLOAD') {
+      return res.status(400).json({ error: 'Permission must be VIEW or DOWNLOAD' });
+    }
+
+    const targetUser = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, name: true, email: true },
+    });
+
+    if (!targetUser) {
+      return res.status(404).json({ error: 'Recipient user not found' });
+    }
+
+    const savedPermission = await prisma.$transaction(async (tx) => {
+      const perm = await tx.documentPermission.upsert({
+        where: {
+          documentId_userId: {
+            documentId: auth.doc.id,
+            userId: targetUser.id,
+          },
+        },
+        update: {
+          permission,
+          grantedById: req.user.id,
+        },
+        create: {
+          documentId: auth.doc.id,
+          userId: targetUser.id,
+          grantedById: req.user.id,
+          permission,
+        },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+        },
+      });
+
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'DOCUMENT_SHARE',
+          documentId: auth.doc.id,
+          documentIdSnapshot: auth.doc.id,
+          documentNameSnapshot: auth.doc.name,
+          metadata: {
+            targetUserId: targetUser.id,
+            targetUserEmail: targetUser.email,
+            permission,
+          },
+          idempotencyKey,
+        },
+        tx
+      );
+
+      return perm;
+    });
+
+    return res.status(201).json({ permission: savedPermission });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Immediately revoke sharing permission (OWNER only)
+router.delete('/:id/share/:targetUserId', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const { targetUserId } = req.params;
+    const idempotencyKey = req.get('X-Idempotency-Key') || null;
+
+    const existing = await prisma.documentPermission.findUnique({
+      where: {
+        documentId_userId: {
+          documentId: auth.doc.id,
+          userId: targetUserId,
+        },
+      },
+      include: {
+        user: { select: { id: true, email: true } },
+      },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: 'Active sharing permission not found' });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.documentPermission.delete({
+        where: { id: existing.id },
+      });
+
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'ACCESS_REVOKE',
+          documentId: auth.doc.id,
+          documentIdSnapshot: auth.doc.id,
+          documentNameSnapshot: auth.doc.name,
+          metadata: {
+            revokedUserId: existing.user.id,
+            revokedUserEmail: existing.user.email,
+            previousPermission: existing.permission,
+          },
+          idempotencyKey,
+        },
+        tx
+      );
+    });
+
+    return res.json({ message: 'Access immediately revoked' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;

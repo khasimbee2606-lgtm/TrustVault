@@ -1,14 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  --color-tv-primary: #047857;
-  --color-tv-dark: #064E3B;
-  --color-tv-light: #D1FAE5;
-  --color-tv-bg: #F8F8F0;
+  --color-tv-primary: #EAB308;
+  --color-tv-dark: #A16207;
+  --color-tv-light: #FEF9C3;
+  --color-tv-bg: #FFFEF5;
   --color-tv-card: #FFFFFF;
-  --color-tv-text: #1F2937;
-  --color-tv-border: #E5E7EB;
-  --color-tv-success: #16A34A;
+  --color-tv-text: #292524;
+  --color-tv-border: #E7E5E4;
   --color-tv-danger: #DC2626;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
@@ -16,8 +15,8 @@
 
 @layer base {
   body {
-    background-color: #F8F8F0;
-    color: #1F2937;
+    background-color: #FFFEF5;
+    color: #292524;
     font-family: var(--font-sans);
   }
 
@@ -26,25 +25,26 @@
   }
 }
 
-.btn-emerald {
-  background: linear-gradient(135deg, #047857 0%, #064E3B 100%);
-  color: #FFFFFF;
+.btn-yellow {
+  background: linear-gradient(135deg, #EAB308 0%, #CA8A04 100%);
+  color: #292524;
+  font-weight: 600;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.2s ease,
     background 0.2s ease;
 }
 
-.btn-emerald:hover:not(:disabled) {
-  background: linear-gradient(135deg, #059669 0%, #047857 100%);
-  box-shadow: 0 8px 20px -4px rgba(4, 120, 87, 0.42);
+.btn-yellow:hover:not(:disabled) {
+  background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%);
+  box-shadow: 0 8px 20px -4px rgba(234, 179, 8, 0.45);
   transform: translateY(-1px);
 }
 
-.btn-emerald:active:not(:disabled) {
+.btn-yellow:active:not(:disabled) {
   transform: scale(0.985);
 }
 
-.btn-emerald:disabled {
+.btn-yellow:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -57,7 +57,7 @@
 
 .card-hover-lift:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px -10px rgba(6, 78, 59, 0.16);
+  box-shadow: 0 10px 24px -10px rgba(161, 98, 7, 0.18);
 }
 
 @keyframes tvFadeUp {

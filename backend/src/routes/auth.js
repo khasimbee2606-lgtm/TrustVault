@@ -15,12 +15,13 @@ const router = express.Router();
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function serializeUser(user) {
+function serializeUser(user, storageUsed = 0) {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     storageQuota: Number(user.storageQuota),
+    storageUsed: Number(storageUsed),
     createdAt: user.createdAt,
   };
 }
@@ -74,12 +75,47 @@ router.post('/register', async (req, res, next) => {
         },
       });
 
+      // Convert any pending email invitations into active permissions for the newly registered user
+      const pendingInvitations = await tx.pendingInvitation.findMany({
+        where: { email },
+        include: { document: { select: { id: true, name: true, isTrashed: true } } },
+      });
+
+      for (const inv of pendingInvitations) {
+        if (!inv.document || inv.document.isTrashed) continue;
+        await tx.documentPermission.upsert({
+          where: {
+            documentId_userId: {
+              documentId: inv.documentId,
+              userId: created.id,
+            },
+          },
+          update: {
+            permission: inv.permission,
+            grantedById: inv.invitedById,
+          },
+          create: {
+            documentId: inv.documentId,
+            userId: created.id,
+            grantedById: inv.invitedById,
+            permission: inv.permission,
+          },
+        });
+      }
+
+      if (pendingInvitations.length > 0) {
+        await tx.pendingInvitation.deleteMany({ where: { email } });
+      }
+
       await recordAuditEvent(
         {
           actorId: created.id,
           actorSnapshot: `${created.email} (${created.id})`,
           action: 'USER_REGISTER',
-          metadata: { email: created.email },
+          metadata: {
+            email: created.email,
+            claimedInvitations: pendingInvitations.length,
+          },
           idempotencyKey,
         },
         tx
@@ -89,7 +125,7 @@ router.post('/register', async (req, res, next) => {
     });
 
     res.cookie(SESSION_COOKIE_NAME, rawToken, getSessionCookieOptions());
-    return res.status(201).json({ user: serializeUser(user) });
+    return res.status(201).json({ user: serializeUser(user, 0) });
   } catch (err) {
     next(err);
   }
@@ -142,8 +178,13 @@ router.post('/login', async (req, res, next) => {
       );
     });
 
+    const usage = await prisma.document.aggregate({
+      where: { ownerId: user.id },
+      _sum: { size: true },
+    });
+
     res.cookie(SESSION_COOKIE_NAME, rawToken, getSessionCookieOptions());
-    return res.json({ user: serializeUser(user) });
+    return res.json({ user: serializeUser(user, usage._sum.size || 0) });
   } catch (err) {
     next(err);
   }
@@ -190,10 +231,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
     });
 
     return res.json({
-      user: {
-        ...serializeUser(req.user),
-        storageUsed: Number(usage._sum.size || 0),
-      },
+      user: serializeUser(req.user, usage._sum.size || 0),
     });
   } catch (err) {
     next(err);
@@ -207,12 +245,18 @@ router.patch('/profile', requireAuth, async (req, res, next) => {
       return res.status(400).json({ error: 'Name must be between 2 and 100 characters' });
     }
 
-    const updated = await prisma.user.update({
-      where: { id: req.user.id },
-      data: { name },
-    });
+    const [updated, usage] = await Promise.all([
+      prisma.user.update({
+        where: { id: req.user.id },
+        data: { name },
+      }),
+      prisma.document.aggregate({
+        where: { ownerId: req.user.id },
+        _sum: { size: true },
+      }),
+    ]);
 
-    return res.json({ user: serializeUser(updated) });
+    return res.json({ user: serializeUser(updated, usage._sum.size || 0) });
   } catch (err) {
     next(err);
   }

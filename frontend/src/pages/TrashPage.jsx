@@ -52,8 +52,8 @@ export function TrashPage() {
     <AppLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-[#064E3B]">Trash</h1>
-          <p className="text-sm text-gray-600 mt-0.5">
+          <h1 className="text-2xl font-bold text-[#292524]">Trash</h1>
+          <p className="text-sm text-stone-600 mt-0.5">
             Trashed files are inaccessible to collaborators. Restore or permanently delete them below.
           </p>
         </div>
@@ -65,47 +65,47 @@ export function TrashPage() {
         )}
 
         {loading ? (
-          <div className="h-48 rounded-2xl bg-white border border-[#E5E7EB] animate-pulse" />
+          <div className="h-48 rounded-2xl bg-white border border-[#E7E5E4] animate-pulse" />
         ) : documents.length === 0 ? (
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-12 text-center shadow-sm">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D1FAE5] text-[#047857] mb-3">
+          <div className="rounded-2xl bg-white border border-[#E7E5E4] p-12 text-center shadow-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF9C3] text-[#A16207] mb-3">
               <Trash2 className="h-6 w-6" />
             </div>
-            <h3 className="font-bold text-[#1F2937]">Trash is empty</h3>
-            <p className="text-sm text-gray-500 mt-1">
-              Deleted documents appear here before permanent removal.
+            <h3 className="font-bold text-[#292524]">Trash is empty</h3>
+            <p className="text-sm text-stone-500 mt-1">
+              Deleted files appear here before permanent removal.
             </p>
           </div>
         ) : (
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] shadow-sm overflow-x-auto">
+          <div className="rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-x-auto animate-page-enter">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E5E7EB] bg-[#F8F8F0]/70 text-xs font-semibold uppercase text-gray-500">
-                  <th className="py-3.5 px-5">Document</th>
+                <tr className="border-b border-[#E7E5E4] bg-[#FFFEF5] text-xs font-semibold uppercase text-stone-500">
+                  <th className="py-3.5 px-5">File</th>
                   <th className="py-3.5 px-5">Size</th>
                   <th className="py-3.5 px-5">Moved to Trash</th>
                   <th className="py-3.5 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB] text-sm">
+              <tbody className="divide-y divide-[#E7E5E4] text-sm">
                 {documents.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-[#F8F8F0]/40">
+                  <tr key={doc.id} className="hover:bg-[#FEF9C3]/20">
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-3">
                         <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
-                        <span className="font-semibold text-[#1F2937]">{doc.name}</span>
+                        <span className="font-semibold text-[#292524]">{doc.name}</span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-5 text-gray-600">{formatBytes(doc.size)}</td>
-                    <td className="py-3.5 px-5 text-gray-600">{formatDateTime(doc.trashedAt)}</td>
+                    <td className="py-3.5 px-5 text-stone-600">{formatBytes(doc.size)}</td>
+                    <td className="py-3.5 px-5 text-stone-600">{formatDateTime(doc.trashedAt)}</td>
                     <td className="py-3.5 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleRestore(doc)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#047857]/30 bg-[#D1FAE5]/50 px-3 py-1.5 text-xs font-semibold text-[#064E3B] hover:bg-[#D1FAE5] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAB308]/50 bg-[#FEF9C3] px-3 py-1.5 text-xs font-semibold text-[#292524] hover:bg-[#FEF08A] cursor-pointer"
                         >
-                          <RotateCcw className="h-3.5 w-3.5" />
+                          <RotateCcw className="h-3.5 w-3.5 text-[#A16207]" />
                           Restore
                         </button>
                         <button

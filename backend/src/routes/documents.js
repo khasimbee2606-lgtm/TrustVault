@@ -698,8 +698,11 @@ router.delete('/:id', async (req, res, next) => {
     }
 
     await prisma.$transaction(async (tx) => {
-      // Immediately revoke any active shares when moving to Trash
+      // Immediately revoke any active shares and pending invitations when moving to Trash
       await tx.documentPermission.deleteMany({
+        where: { documentId: auth.doc.id },
+      });
+      await tx.pendingInvitation.deleteMany({
         where: { documentId: auth.doc.id },
       });
 
@@ -729,7 +732,7 @@ router.delete('/:id', async (req, res, next) => {
   }
 });
 
-// List active permissions for a document (OWNER only)
+// List active permissions & pending email invitations for a document (OWNER only)
 router.get('/:id/permissions', async (req, res, next) => {
   try {
     const auth = await authorizeDocumentAccess({
@@ -742,21 +745,27 @@ router.get('/:id/permissions', async (req, res, next) => {
       return res.status(auth.status).json({ error: auth.message });
     }
 
-    const permissions = await prisma.documentPermission.findMany({
-      where: { documentId: auth.doc.id },
-      include: {
-        user: { select: { id: true, name: true, email: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const [permissions, invitations] = await Promise.all([
+      prisma.documentPermission.findMany({
+        where: { documentId: auth.doc.id },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.pendingInvitation.findMany({
+        where: { documentId: auth.doc.id },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
 
-    return res.json({ permissions });
+    return res.json({ permissions, invitations });
   } catch (err) {
     next(err);
   }
 });
 
-// Grant sharing permission (OWNER only, prevents duplicates)
+// Grant sharing permission by userId or email (creates PendingInvitation for unregistered emails)
 router.post('/:id/share', async (req, res, next) => {
   try {
     const auth = await authorizeDocumentAccess({
@@ -769,54 +778,120 @@ router.post('/:id/share', async (req, res, next) => {
       return res.status(auth.status).json({ error: auth.message });
     }
 
-    const targetUserId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+    const targetUserId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
+    const targetEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const permission = req.body?.permission;
     const idempotencyKey = req.get('X-Idempotency-Key') || null;
 
-    if (!targetUserId) {
-      return res.status(400).json({ error: 'Target userId is required' });
-    }
-    if (targetUserId === req.user.id) {
-      return res.status(400).json({ error: 'You cannot share a document with yourself' });
+    if (!targetUserId && !targetEmail) {
+      return res.status(400).json({ error: 'Recipient email or userId is required' });
     }
     if (permission !== 'VIEW' && permission !== 'DOWNLOAD') {
       return res.status(400).json({ error: 'Permission must be VIEW or DOWNLOAD' });
     }
 
-    const targetUser = await prisma.user.findUnique({
-      where: { id: targetUserId },
-      select: { id: true, name: true, email: true },
-    });
-
-    if (!targetUser) {
-      return res.status(404).json({ error: 'Recipient user not found' });
+    let targetUser = null;
+    if (targetUserId) {
+      targetUser = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true, name: true, email: true },
+      });
+      if (!targetUser) {
+        return res.status(404).json({ error: 'Recipient user not found' });
+      }
+    } else {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+        return res.status(400).json({ error: 'Please enter a valid email address' });
+      }
+      if (targetEmail === req.user.email.toLowerCase()) {
+        return res.status(400).json({ error: 'You cannot share a document with yourself' });
+      }
+      targetUser = await prisma.user.findUnique({
+        where: { email: targetEmail },
+        select: { id: true, name: true, email: true },
+      });
     }
 
-    const existingPerm = await prisma.documentPermission.findUnique({
+    if (targetUser) {
+      if (targetUser.id === req.user.id) {
+        return res.status(400).json({ error: 'You cannot share a document with yourself' });
+      }
+
+      const existingPerm = await prisma.documentPermission.findUnique({
+        where: {
+          documentId_userId: {
+            documentId: auth.doc.id,
+            userId: targetUser.id,
+          },
+        },
+      });
+
+      if (existingPerm) {
+        return res.status(409).json({
+          error: `${targetUser.name} already has ${existingPerm.permission} access. Update or revoke their permission from the list below.`,
+        });
+      }
+
+      const savedPermission = await prisma.$transaction(async (tx) => {
+        const perm = await tx.documentPermission.create({
+          data: {
+            documentId: auth.doc.id,
+            userId: targetUser.id,
+            grantedById: req.user.id,
+            permission,
+          },
+          include: {
+            user: { select: { id: true, name: true, email: true } },
+          },
+        });
+
+        await recordAuditEvent(
+          {
+            actorId: req.user.id,
+            actorSnapshot: `${req.user.email} (${req.user.id})`,
+            action: 'DOCUMENT_SHARE',
+            documentId: auth.doc.id,
+            documentIdSnapshot: auth.doc.id,
+            documentNameSnapshot: auth.doc.name,
+            metadata: {
+              targetUserId: targetUser.id,
+              targetUserEmail: targetUser.email,
+              permission,
+            },
+            idempotencyKey,
+          },
+          tx
+        );
+
+        return perm;
+      });
+
+      return res.status(201).json({ type: 'permission', permission: savedPermission });
+    }
+
+    // Recipient email is unregistered -> create a PendingInvitation (requires authentication after registering)
+    const existingInvitation = await prisma.pendingInvitation.findUnique({
       where: {
-        documentId_userId: {
+        documentId_email: {
           documentId: auth.doc.id,
-          userId: targetUser.id,
+          email: targetEmail,
         },
       },
     });
 
-    if (existingPerm) {
+    if (existingInvitation) {
       return res.status(409).json({
-        error: `${targetUser.name} already has ${existingPerm.permission} access. Update or revoke their permission from the list below.`,
+        error: `${targetEmail} already has a pending ${existingInvitation.permission} invitation. Update or revoke it below.`,
       });
     }
 
-    const savedPermission = await prisma.$transaction(async (tx) => {
-      const perm = await tx.documentPermission.create({
+    const savedInvitation = await prisma.$transaction(async (tx) => {
+      const inv = await tx.pendingInvitation.create({
         data: {
           documentId: auth.doc.id,
-          userId: targetUser.id,
-          grantedById: req.user.id,
+          email: targetEmail,
+          invitedById: req.user.id,
           permission,
-        },
-        include: {
-          user: { select: { id: true, name: true, email: true } },
         },
       });
 
@@ -829,8 +904,8 @@ router.post('/:id/share', async (req, res, next) => {
           documentIdSnapshot: auth.doc.id,
           documentNameSnapshot: auth.doc.name,
           metadata: {
-            targetUserId: targetUser.id,
-            targetUserEmail: targetUser.email,
+            invitedEmail: targetEmail,
+            status: 'PENDING_INVITATION',
             permission,
           },
           idempotencyKey,
@@ -838,10 +913,10 @@ router.post('/:id/share', async (req, res, next) => {
         tx
       );
 
-      return perm;
+      return inv;
     });
 
-    return res.status(201).json({ permission: savedPermission });
+    return res.status(201).json({ type: 'invitation', invitation: savedInvitation });
   } catch (err) {
     next(err);
   }
@@ -982,6 +1057,95 @@ router.delete('/:id/share/:targetUserId', async (req, res, next) => {
     });
 
     return res.json({ message: 'Access immediately revoked' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update pending invitation permission (OWNER only)
+router.patch('/:id/invitations/:invitationId', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const permission = req.body?.permission;
+    if (permission !== 'VIEW' && permission !== 'DOWNLOAD') {
+      return res.status(400).json({ error: 'Permission must be VIEW or DOWNLOAD' });
+    }
+
+    const existing = await prisma.pendingInvitation.findFirst({
+      where: {
+        id: req.params.invitationId,
+        documentId: auth.doc.id,
+      },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: 'Pending invitation not found' });
+    }
+
+    const updated = await prisma.pendingInvitation.update({
+      where: { id: existing.id },
+      data: { permission },
+    });
+
+    return res.json({ invitation: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Revoke pending invitation immediately (OWNER only)
+router.delete('/:id/invitations/:invitationId', async (req, res, next) => {
+  try {
+    const auth = await authorizeDocumentAccess({
+      userId: req.user.id,
+      documentId: req.params.id,
+      requiredLevel: 'OWNER',
+    });
+
+    if (!auth.allowed) {
+      return res.status(auth.status).json({ error: auth.message });
+    }
+
+    const existing = await prisma.pendingInvitation.findFirst({
+      where: {
+        id: req.params.invitationId,
+        documentId: auth.doc.id,
+      },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: 'Pending invitation not found' });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.pendingInvitation.delete({ where: { id: existing.id } });
+      await recordAuditEvent(
+        {
+          actorId: req.user.id,
+          actorSnapshot: `${req.user.email} (${req.user.id})`,
+          action: 'ACCESS_REVOKE',
+          documentId: auth.doc.id,
+          documentIdSnapshot: auth.doc.id,
+          documentNameSnapshot: auth.doc.name,
+          metadata: {
+            revokedInvitedEmail: existing.email,
+            previousPermission: existing.permission,
+          },
+        },
+        tx
+      );
+    });
+
+    return res.json({ message: 'Pending invitation revoked' });
   } catch (err) {
     next(err);
   }

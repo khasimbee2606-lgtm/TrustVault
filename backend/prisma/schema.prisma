@@ -39,6 +39,7 @@ model User {
   documents          Document[]
   permissions        DocumentPermission[] @relation("UserPermissions")
   grantedPermissions DocumentPermission[] @relation("GrantedPermissions")
+  sentInvitations    PendingInvitation[]  @relation("SentInvitations")
   sessions           Session[]
   auditLogs          AuditLog[]
 
@@ -76,6 +77,7 @@ model Document {
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   permissions    DocumentPermission[]
+  invitations    PendingInvitation[]
   auditLogs      AuditLog[]
 
   @@index([ownerId, isTrashed])
@@ -97,6 +99,22 @@ model DocumentPermission {
 
   @@unique([documentId, userId])
   @@index([userId])
+  @@index([documentId])
+}
+
+model PendingInvitation {
+  id          String          @id @default(uuid())
+  documentId  String
+  document    Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  email       String
+  invitedById String
+  invitedBy   User            @relation("SentInvitations", fields: [invitedById], references: [id], onDelete: Cascade)
+  permission  PermissionLevel
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([documentId, email])
+  @@index([email])
   @@index([documentId])
 }
 

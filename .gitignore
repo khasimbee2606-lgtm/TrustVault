@@ -2,6 +2,7 @@ node_modules
 .env
 backend/.env
 backend/storage/uploads/*
+backend/storage/uploads_test/*
 !backend/storage/uploads/.gitkeep
 backend/.pgdata
 frontend/dist

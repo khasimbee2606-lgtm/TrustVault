@@ -7,9 +7,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  Mail,
+  Clock,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { formatShortDate } from '../utils/format';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function ShareModal({ document, onClose, onUpdated }) {
   const [query, setQuery] = useState('');
@@ -18,9 +22,10 @@ export function ShareModal({ document, onClose, onUpdated }) {
   const [selectedUser, setSelectedUser] = useState(null);
   const [permission, setPermission] = useState('VIEW');
   const [permissions, setPermissions] = useState([]);
+  const [invitations, setInvitations] = useState([]);
   const [loadingPerms, setLoadingPerms] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [busyUserId, setBusyUserId] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -28,7 +33,7 @@ export function ShareModal({ document, onClose, onUpdated }) {
     setToast(msg);
     setTimeout(() => {
       setToast((prev) => (prev === msg ? '' : prev));
-    }, 3500);
+    }, 4000);
   };
 
   const loadPermissions = useCallback(async () => {
@@ -37,6 +42,7 @@ export function ShareModal({ document, onClose, onUpdated }) {
     try {
       const data = await apiRequest(`/documents/${document.id}/permissions`);
       setPermissions(data.permissions || []);
+      setInvitations(data.invitations || []);
     } catch (err) {
       setError(err.message || 'Failed to load sharing permissions');
     } finally {
@@ -44,7 +50,6 @@ export function ShareModal({ document, onClose, onUpdated }) {
     }
   }, [document?.id]);
 
-  // Reset modal state cleanly whenever a different document is opened
   useEffect(() => {
     if (!document) return;
     setQuery('');
@@ -56,7 +61,6 @@ export function ShareModal({ document, onClose, onUpdated }) {
     loadPermissions();
   }, [document?.id, loadPermissions]);
 
-  // Debounced user search
   useEffect(() => {
     if (!document || selectedUser) return;
     const trimmed = query.trim();
@@ -76,7 +80,7 @@ export function ShareModal({ document, onClose, onUpdated }) {
       } finally {
         setSearching(false);
       }
-    }, 200);
+    }, 180);
 
     return () => clearTimeout(timer);
   }, [query, selectedUser, document?.id]);
@@ -84,43 +88,72 @@ export function ShareModal({ document, onClose, onUpdated }) {
   if (!document) return null;
 
   const sharedUserIds = new Set(permissions.map((p) => p.user.id));
+  const pendingEmails = new Set(invitations.map((i) => i.email.toLowerCase()));
+  const trimmedQuery = query.trim();
+  const isQueryValidEmail = EMAIL_REGEX.test(trimmedQuery);
 
   const handleShare = async (e) => {
     e.preventDefault();
     setError('');
 
-    let target = selectedUser;
-    if (!target && query.trim()) {
-      const lowered = query.trim().toLowerCase();
-      target = searchResults.find((u) => u.email.toLowerCase() === lowered) || null;
-      if (target) setSelectedUser(target);
-    }
+    let payload = null;
+    let displayLabel = '';
 
-    if (!target) {
-      setError('Please search and select a registered user from the dropdown list.');
-      return;
-    }
-
-    if (sharedUserIds.has(target.id)) {
-      setError(`${target.name} already has access. Update or revoke their permission below.`);
-      return;
+    if (selectedUser) {
+      if (sharedUserIds.has(selectedUser.id)) {
+        setError(`${selectedUser.name} already has access. Update or revoke it below.`);
+        return;
+      }
+      payload = { userId: selectedUser.id, permission };
+      displayLabel = selectedUser.email;
+    } else if (isQueryValidEmail) {
+      const normalized = trimmedQuery.toLowerCase();
+      if (pendingEmails.has(normalized)) {
+        setError(`${normalized} already has a pending invitation below.`);
+        return;
+      }
+      payload = { email: normalized, permission };
+      displayLabel = normalized;
+    } else {
+      const exactNameOrEmail = searchResults.find(
+        (u) =>
+          u.email.toLowerCase() === trimmedQuery.toLowerCase() ||
+          u.name.toLowerCase() === trimmedQuery.toLowerCase()
+      );
+      if (exactNameOrEmail) {
+        payload = { userId: exactNameOrEmail.id, permission };
+        displayLabel = exactNameOrEmail.email;
+      } else {
+        setError('Enter a valid email address or select a registered user from the list.');
+        return;
+      }
     }
 
     setSubmitting(true);
     try {
-      await apiRequest(`/documents/${document.id}/share`, {
+      const res = await apiRequest(`/documents/${document.id}/share`, {
         method: 'POST',
-        body: { userId: target.id, permission },
-        headers: { 'X-Idempotency-Key': `share-${document.id}-${target.id}-${Date.now()}` },
+        body: payload,
+        headers: {
+          'X-Idempotency-Key': `share-${document.id}-${displayLabel}-${Date.now()}`,
+        },
       });
-      showSuccessToast(`Granted ${permission} access to ${target.name}.`);
+
+      if (res.type === 'invitation') {
+        showSuccessToast(
+          `Pending ${permission} invitation created for ${displayLabel}. They will gain access once they register and sign in.`
+        );
+      } else {
+        showSuccessToast(`Granted ${permission} access to ${displayLabel}.`);
+      }
+
       setSelectedUser(null);
       setQuery('');
       setSearchResults([]);
       await loadPermissions();
       onUpdated?.();
     } catch (err) {
-      setError(err.message || 'Failed to share document.');
+      setError(err.message || 'Failed to grant access.');
     } finally {
       setSubmitting(false);
     }
@@ -128,7 +161,7 @@ export function ShareModal({ document, onClose, onUpdated }) {
 
   const handlePermissionChange = async (targetUser, newPermission) => {
     setError('');
-    setBusyUserId(targetUser.id);
+    setBusyId(targetUser.id);
     try {
       await apiRequest(`/documents/${document.id}/share/${targetUser.id}`, {
         method: 'PATCH',
@@ -137,56 +170,91 @@ export function ShareModal({ document, onClose, onUpdated }) {
           'X-Idempotency-Key': `update-perm-${document.id}-${targetUser.id}-${Date.now()}`,
         },
       });
-      showSuccessToast(`Updated ${targetUser.name} to ${newPermission} access.`);
+      showSuccessToast(`Updated ${targetUser.email} to ${newPermission} access.`);
       await loadPermissions();
       onUpdated?.();
     } catch (err) {
       setError(err.message || 'Failed to update permission.');
     } finally {
-      setBusyUserId(null);
+      setBusyId(null);
     }
   };
 
-  const handleRevoke = async (targetUserId, targetName) => {
+  const handleRevoke = async (targetUserId, targetLabel) => {
     setError('');
-    setBusyUserId(targetUserId);
+    setBusyId(targetUserId);
     try {
       await apiRequest(`/documents/${document.id}/share/${targetUserId}`, {
         method: 'DELETE',
         headers: { 'X-Idempotency-Key': `revoke-${document.id}-${targetUserId}-${Date.now()}` },
       });
-      showSuccessToast(`Access immediately revoked for ${targetName}.`);
+      showSuccessToast(`Access immediately revoked for ${targetLabel}.`);
       await loadPermissions();
       onUpdated?.();
     } catch (err) {
       setError(err.message || 'Failed to revoke access.');
     } finally {
-      setBusyUserId(null);
+      setBusyId(null);
+    }
+  };
+
+  const handleInvitationPermissionChange = async (inv, newPermission) => {
+    setError('');
+    setBusyId(inv.id);
+    try {
+      await apiRequest(`/documents/${document.id}/invitations/${inv.id}`, {
+        method: 'PATCH',
+        body: { permission: newPermission },
+      });
+      showSuccessToast(`Updated pending invitation for ${inv.email} to ${newPermission}.`);
+      await loadPermissions();
+      onUpdated?.();
+    } catch (err) {
+      setError(err.message || 'Failed to update pending invitation.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRevokeInvitation = async (inv) => {
+    setError('');
+    setBusyId(inv.id);
+    try {
+      await apiRequest(`/documents/${document.id}/invitations/${inv.id}`, {
+        method: 'DELETE',
+      });
+      showSuccessToast(`Pending invitation revoked for ${inv.email}.`);
+      await loadPermissions();
+      onUpdated?.();
+    } catch (err) {
+      setError(err.message || 'Failed to revoke invitation.');
+    } finally {
+      setBusyId(null);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-xl rounded-2xl bg-white border border-[#E5E7EB] shadow-xl overflow-hidden animate-modal-enter">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E7EB]">
+      <div className="w-full max-w-xl rounded-2xl bg-white border border-[#E7E5E4] shadow-xl overflow-hidden animate-modal-enter">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4]">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-[#1F2937] truncate">
+            <h2 className="text-lg font-bold text-[#292524] truncate">
               Share &ldquo;{document.name}&rdquo;
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Grant least-privilege access, update roles, or revoke permissions immediately.
+            <p className="text-xs text-stone-500 mt-0.5">
+              Share by email with registered users or send a pending invitation.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-1.5 text-stone-400 hover:bg-[#FEF9C3]/60 hover:text-[#292524]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+        <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
           {error && (
             <div className="flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-[#DC2626] animate-toast-enter">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -195,21 +263,21 @@ export function ShareModal({ document, onClose, onUpdated }) {
           )}
 
           {toast && (
-            <div className="flex items-center gap-2 rounded-xl bg-[#D1FAE5]/80 border border-[#047857]/30 px-3.5 py-2.5 text-sm font-medium text-[#064E3B] animate-toast-enter">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
+            <div className="flex items-center gap-2 rounded-xl bg-[#FEF9C3] border border-[#EAB308]/40 px-3.5 py-2.5 text-sm font-medium text-[#292524] animate-toast-enter">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#A16207]" />
               <span>{toast}</span>
             </div>
           )}
 
           <form
             onSubmit={handleShare}
-            className="space-y-3 rounded-xl bg-[#F8F8F0] p-4 border border-[#E5E7EB]"
+            className="space-y-3 rounded-xl bg-[#FFFEF5] p-4 border border-[#E7E5E4]"
           >
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[#064E3B]">
-              Add Registered User
+            <label className="block text-xs font-semibold uppercase tracking-wide text-[#A16207]">
+              Recipient Email Address
             </label>
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-stone-400" />
               <input
                 type="text"
                 value={selectedUser ? `${selectedUser.name} (${selectedUser.email})` : query}
@@ -218,11 +286,11 @@ export function ShareModal({ document, onClose, onUpdated }) {
                   setError('');
                   setQuery(e.target.value);
                 }}
-                placeholder="Search by user name or email..."
-                className="w-full rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-9 py-2 text-sm text-[#1F2937] focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
+                placeholder="Enter email address or search user..."
+                className="w-full rounded-xl border border-[#E7E5E4] bg-white pl-9 pr-9 py-2 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
               />
               {searching && (
-                <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-[#047857]" />
+                <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-[#A16207]" />
               )}
               {selectedUser && (
                 <button
@@ -231,48 +299,58 @@ export function ShareModal({ document, onClose, onUpdated }) {
                     setSelectedUser(null);
                     setQuery('');
                   }}
-                  className="absolute right-2.5 top-2 rounded-md p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                  className="absolute right-2.5 top-2 rounded-md p-0.5 text-stone-400 hover:bg-[#FEF9C3]/60 hover:text-[#292524]"
                   title="Clear selection"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
 
-              {!selectedUser && query.trim().length >= 1 && !searching && (
-                <div className="absolute z-20 mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white shadow-lg max-h-48 overflow-y-auto animate-toast-enter">
-                  {searchResults.length === 0 ? (
-                    <div className="px-4 py-3 text-xs text-gray-500">
-                      No matching registered users found.
+              {!selectedUser && trimmedQuery.length >= 1 && !searching && (
+                <div className="absolute z-20 mt-1 w-full rounded-xl border border-[#E7E5E4] bg-white shadow-lg max-h-52 overflow-y-auto animate-toast-enter">
+                  {searchResults.map((u) => {
+                    const alreadyShared = sharedUserIds.has(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        disabled={alreadyShared}
+                        onClick={() => {
+                          setSelectedUser(u);
+                          setSearchResults([]);
+                          setError('');
+                        }}
+                        className={`w-full flex items-center justify-between px-3.5 py-2.5 text-left text-sm transition-colors ${
+                          alreadyShared
+                            ? 'opacity-55 cursor-not-allowed bg-stone-50'
+                            : 'hover:bg-[#FEF9C3]/60 cursor-pointer'
+                        }`}
+                      >
+                        <div>
+                          <p className="font-semibold text-[#292524]">{u.name}</p>
+                          <p className="text-xs text-stone-500">{u.email}</p>
+                        </div>
+                        <span className="text-xs font-semibold text-[#A16207]">
+                          {alreadyShared ? 'Already shared' : 'Select'}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  {searchResults.length === 0 && isQueryValidEmail && (
+                    <div className="px-3.5 py-2.5 text-xs text-[#292524] bg-[#FEF9C3]/50 flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-[#A16207] shrink-0" />
+                      <span>
+                        No account found for <strong>{trimmedQuery}</strong>. Click{' '}
+                        <strong>Grant Access</strong> to create a pending invitation.
+                      </span>
                     </div>
-                  ) : (
-                    searchResults.map((u) => {
-                      const alreadyShared = sharedUserIds.has(u.id);
-                      return (
-                        <button
-                          key={u.id}
-                          type="button"
-                          disabled={alreadyShared}
-                          onClick={() => {
-                            setSelectedUser(u);
-                            setSearchResults([]);
-                            setError('');
-                          }}
-                          className={`w-full flex items-center justify-between px-3.5 py-2.5 text-left text-sm transition-colors ${
-                            alreadyShared
-                              ? 'opacity-55 cursor-not-allowed bg-gray-50'
-                              : 'hover:bg-[#D1FAE5]/40 cursor-pointer'
-                          }`}
-                        >
-                          <div>
-                            <p className="font-semibold text-[#1F2937]">{u.name}</p>
-                            <p className="text-xs text-gray-500">{u.email}</p>
-                          </div>
-                          <span className="text-xs font-medium text-[#047857]">
-                            {alreadyShared ? 'Already shared' : 'Select'}
-                          </span>
-                        </button>
-                      );
-                    })
+                  )}
+
+                  {searchResults.length === 0 && !isQueryValidEmail && (
+                    <div className="px-4 py-3 text-xs text-stone-500">
+                      No matching registered users. Enter a full email address to invite someone new.
+                    </div>
                   )}
                 </div>
               )}
@@ -282,7 +360,7 @@ export function ShareModal({ document, onClose, onUpdated }) {
               <select
                 value={permission}
                 onChange={(e) => setPermission(e.target.value)}
-                className="flex-1 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-sm font-medium text-[#1F2937] focus:border-[#047857] focus:outline-none transition-colors"
+                className="flex-1 rounded-xl border border-[#E7E5E4] bg-white px-3.5 py-2 text-sm font-medium text-[#292524] focus:border-[#EAB308] focus:outline-none transition-colors"
               >
                 <option value="VIEW">VIEW — Preview only (no download)</option>
                 <option value="DOWNLOAD">DOWNLOAD — Preview &amp; download</option>
@@ -290,8 +368,8 @@ export function ShareModal({ document, onClose, onUpdated }) {
 
               <button
                 type="submit"
-                disabled={submitting || (!selectedUser && !query.trim())}
-                className="btn-emerald inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer"
+                disabled={submitting || (!selectedUser && !trimmedQuery)}
+                className="btn-yellow inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm cursor-pointer"
               >
                 {submitting ? (
                   <>
@@ -308,28 +386,29 @@ export function ShareModal({ document, onClose, onUpdated }) {
             </div>
           </form>
 
+          {/* Active Permissions */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">
-              Active Permissions ({permissions.length})
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2.5">
+              Active Access ({permissions.length})
             </h3>
 
             {loadingPerms ? (
-              <p className="text-sm text-gray-500 py-4 text-center">Loading permissions...</p>
+              <p className="text-sm text-stone-500 py-4 text-center">Loading permissions...</p>
             ) : permissions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#E5E7EB] p-6 text-center text-sm text-gray-500">
-                This document is private. No external users currently have access.
+              <div className="rounded-xl border border-dashed border-[#E7E5E4] p-5 text-center text-sm text-stone-500">
+                No active collaborators yet.
               </div>
             ) : (
-              <div className="divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB]">
+              <div className="divide-y divide-[#E7E5E4] rounded-xl border border-[#E7E5E4]">
                 {permissions.map((p) => {
-                  const isBusy = busyUserId === p.user.id;
+                  const isBusy = busyId === p.user.id;
                   return (
                     <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#1F2937] truncate">
+                        <p className="text-sm font-semibold text-[#292524] truncate">
                           {p.user.name}
                         </p>
-                        <p className="text-xs text-gray-500 truncate">
+                        <p className="text-xs text-stone-500 truncate">
                           {p.user.email} • Shared {formatShortDate(p.createdAt)}
                         </p>
                       </div>
@@ -341,8 +420,8 @@ export function ShareModal({ document, onClose, onUpdated }) {
                           onChange={(e) => handlePermissionChange(p.user, e.target.value)}
                           className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                             p.permission === 'DOWNLOAD'
-                              ? 'bg-[#D1FAE5] border-[#047857]/30 text-[#064E3B]'
-                              : 'bg-gray-50 border-[#E5E7EB] text-gray-700'
+                              ? 'bg-[#FEF9C3] border-[#EAB308]/50 text-[#292524]'
+                              : 'bg-[#FFFEF5] border-[#E7E5E4] text-stone-700'
                           }`}
                         >
                           <option value="VIEW">VIEW</option>
@@ -351,7 +430,7 @@ export function ShareModal({ document, onClose, onUpdated }) {
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => handleRevoke(p.user.id, p.user.name)}
+                          onClick={() => handleRevoke(p.user.id, p.user.email)}
                           className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-[#DC2626] hover:bg-red-100 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {isBusy ? (
@@ -368,6 +447,54 @@ export function ShareModal({ document, onClose, onUpdated }) {
               </div>
             )}
           </div>
+
+          {/* Pending Invitations */}
+          {invitations.length > 0 && (
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2.5 flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-[#A16207]" />
+                Pending Email Invitations ({invitations.length})
+              </h3>
+              <div className="divide-y divide-[#E7E5E4] rounded-xl border border-[#EAB308]/40 bg-[#FFFEF5]">
+                {invitations.map((inv) => {
+                  const isBusy = busyId === inv.id;
+                  return (
+                    <div key={inv.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#292524] truncate">
+                          {inv.email}
+                        </p>
+                        <p className="text-xs text-[#A16207]">
+                          Pending account registration • Invited {formatShortDate(inv.createdAt)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <select
+                          aria-label={`Invitation permission for ${inv.email}`}
+                          value={inv.permission}
+                          disabled={isBusy}
+                          onChange={(e) => handleInvitationPermissionChange(inv, e.target.value)}
+                          className="rounded-lg border border-[#EAB308]/50 bg-white px-2.5 py-1 text-xs font-semibold text-[#292524] cursor-pointer"
+                        >
+                          <option value="VIEW">VIEW</option>
+                          <option value="DOWNLOAD">DOWNLOAD</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRevokeInvitation(inv)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-[#DC2626] hover:bg-red-100 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <ShieldOff className="h-3.5 w-3.5" />
+                          Revoke
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -93,18 +93,18 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E5E7EB] shadow-xl overflow-hidden animate-modal-enter">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E7EB]">
+      <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E7E5E4] shadow-xl overflow-hidden animate-modal-enter">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4]">
           <div>
-            <h2 className="text-lg font-bold text-[#1F2937]">Upload to Private Vault</h2>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <h2 className="text-lg font-bold text-[#292524]">Upload to TrustVault</h2>
+            <p className="text-xs text-stone-500 mt-0.5">
               Supports PDF, Word, Excel, PowerPoint, Images (JPG/PNG/GIF/WEBP), and Videos (MP4/WEBM/MOV).
             </p>
           </div>
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-1.5 text-stone-400 hover:bg-[#FEF9C3]/50 hover:text-[#292524]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -134,8 +134,8 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
             onClick={() => !uploading && fileInputRef.current?.click()}
             className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
               dragActive
-                ? 'border-[#047857] bg-[#D1FAE5]/30 scale-[1.01]'
-                : 'border-[#E5E7EB] bg-[#F8F8F0]/60 hover:border-[#047857]/60'
+                ? 'border-[#EAB308] bg-[#FEF9C3]/50 scale-[1.01]'
+                : 'border-[#E7E5E4] bg-[#FFFEF5] hover:border-[#EAB308]'
             }`}
           >
             <input
@@ -147,25 +147,25 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
             />
             {file ? (
               <div className="flex flex-col items-center gap-2">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#047857]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#A16207]">
                   <FileCheck2 className="h-6 w-6" />
                 </div>
-                <p className="text-sm font-semibold text-[#1F2937] break-all">{file.name}</p>
-                <p className="text-xs text-gray-500">
+                <p className="text-sm font-semibold text-[#292524] break-all">{file.name}</p>
+                <p className="text-xs text-stone-500">
                   {formatBytes(file.size)} • {file.type || 'Detected by extension'}
                 </p>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-2">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#047857]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#A16207]">
                   <UploadCloud className="h-6 w-6" />
                 </div>
-                <p className="text-sm font-semibold text-[#1F2937]">
-                  Drop your document or media here, or{' '}
-                  <span className="text-[#047857] underline">browse</span>
+                <p className="text-sm font-semibold text-[#292524]">
+                  Drop your file here, or{' '}
+                  <span className="text-[#A16207] underline">browse</span>
                 </p>
-                <p className="text-xs text-gray-500">
-                  Maximum size 100 MB • Private authorized storage
+                <p className="text-xs text-stone-500">
+                  Maximum size 100 MB • Saved privately to your account
                 </p>
               </div>
             )}
@@ -173,7 +173,7 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
 
           {file && (
             <div>
-              <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
+              <label className="block text-xs font-semibold text-[#292524] mb-1.5">
                 Display Name
               </label>
               <input
@@ -181,7 +181,7 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 disabled={uploading}
-                className="w-full rounded-xl border border-[#E5E7EB] px-3.5 py-2 text-sm text-[#1F2937] focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
+                className="w-full rounded-xl border border-[#E7E5E4] px-3.5 py-2 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
                 placeholder="Document name"
               />
             </div>
@@ -189,13 +189,13 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
 
           {uploading && (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#064E3B]">
-                <span>Uploading to private vault...</span>
+              <div className="flex items-center justify-between text-xs font-semibold text-[#A16207]">
+                <span>Uploading to your vault...</span>
                 <span>{progress}%</span>
               </div>
-              <div className="h-2.5 w-full rounded-full bg-[#F8F8F0] border border-[#E5E7EB] overflow-hidden">
+              <div className="h-2.5 w-full rounded-full bg-[#FFFEF5] border border-[#E7E5E4] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#047857] to-[#064E3B] transition-all duration-200"
+                  className="h-full rounded-full bg-gradient-to-r from-[#EAB308] to-[#A16207] transition-all duration-200"
                   style={{ width: `${Math.max(progress, 6)}%` }}
                 />
               </div>
@@ -207,16 +207,16 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
               type="button"
               onClick={handleClose}
               disabled={uploading}
-              className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-medium text-[#1F2937] hover:bg-gray-50"
+              className="rounded-xl border border-[#E7E5E4] bg-white px-4 py-2 text-sm font-medium text-[#292524] hover:bg-[#FFFEF5]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!file || uploading}
-              className="btn-emerald rounded-xl px-5 py-2 text-sm font-semibold cursor-pointer"
+              className="btn-yellow rounded-xl px-5 py-2 text-sm cursor-pointer"
             >
-              {uploading ? `Uploading (${progress}%)...` : 'Upload Document'}
+              {uploading ? `Uploading (${progress}%)...` : 'Upload File'}
             </button>
           </div>
         </form>

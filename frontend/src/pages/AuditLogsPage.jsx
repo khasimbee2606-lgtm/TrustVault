@@ -45,9 +45,9 @@ export function AuditLogsPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#064E3B]">Security & Audit Logs</h1>
-            <p className="text-sm text-gray-600 mt-0.5">
-              Immutable, append-only ledger chained with SHA-256 cryptographic hashes.
+            <h1 className="text-2xl font-bold text-[#292524]">Security &amp; Audit Logs</h1>
+            <p className="text-sm text-stone-600 mt-0.5">
+              Immutable, append-only activity ledger with tamper-evident verification.
             </p>
           </div>
 
@@ -55,7 +55,7 @@ export function AuditLogsPage() {
             <select
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              className="rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-sm font-medium text-[#1F2937] focus:border-[#047857] focus:outline-none"
+              className="rounded-xl border border-[#E7E5E4] bg-white px-3.5 py-2 text-sm font-medium text-[#292524] focus:border-[#EAB308] focus:outline-none"
             >
               {ACTION_FILTERS.map((f) => (
                 <option key={f.value} value={f.value}>
@@ -66,9 +66,9 @@ export function AuditLogsPage() {
             <button
               type="button"
               onClick={loadLogs}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-sm font-semibold text-[#064E3B] hover:bg-[#D1FAE5]/40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E4] bg-white px-3.5 py-2 text-sm font-semibold text-[#292524] hover:bg-[#FEF9C3]/60 cursor-pointer"
             >
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className="h-4 w-4 text-[#A16207]" />
               Verify Chain
             </button>
           </div>
@@ -77,9 +77,9 @@ export function AuditLogsPage() {
         {/* Cryptographic Verification Banner */}
         {verification && (
           <div
-            className={`rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm ${
+            className={`rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-card-enter ${
               verification.valid
-                ? 'bg-white border-[#047857]/30'
+                ? 'bg-white border-[#EAB308]/45'
                 : 'bg-red-50 border-red-300'
             }`}
           >
@@ -87,7 +87,7 @@ export function AuditLogsPage() {
               <div
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
                   verification.valid
-                    ? 'bg-[#D1FAE5] text-[#16A34A]'
+                    ? 'bg-[#FEF9C3] text-[#A16207]'
                     : 'bg-red-100 text-[#DC2626]'
                 }`}
               >
@@ -100,23 +100,23 @@ export function AuditLogsPage() {
               <div>
                 <h2
                   className={`font-bold text-base ${
-                    verification.valid ? 'text-[#064E3B]' : 'text-[#DC2626]'
+                    verification.valid ? 'text-[#292524]' : 'text-[#DC2626]'
                   }`}
                 >
                   {verification.valid
-                    ? 'SHA-256 Audit Chain Verified'
+                    ? 'Audit Ledger Verified'
                     : 'Tampering Detected in Audit Chain'}
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+                <p className="text-xs sm:text-sm text-stone-600 mt-0.5">
                   {verification.valid
-                    ? `${verification.verifiedCount} of ${verification.totalEntries} ledger entries cryptographically verified with intact hash links.`
+                    ? `${verification.verifiedCount} of ${verification.totalEntries} ledger entries verified intact.`
                     : `${verification.tamperedCount} tampered entry(s) detected starting at sequence #${verification.brokenAtSequence}.`}
                 </p>
               </div>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8F8F0] border border-[#E5E7EB] px-3 py-1 text-xs font-semibold text-[#064E3B] shrink-0">
-              <Lock className="h-3.5 w-3.5 text-[#047857]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF9C3] border border-[#EAB308]/40 px-3 py-1 text-xs font-semibold text-[#A16207] shrink-0">
+              <Lock className="h-3.5 w-3.5" />
               Append-Only Ledger
             </span>
           </div>
@@ -129,64 +129,64 @@ export function AuditLogsPage() {
         )}
 
         {loading ? (
-          <div className="h-64 rounded-2xl bg-white border border-[#E5E7EB] animate-pulse" />
+          <div className="h-64 rounded-2xl bg-white border border-[#E7E5E4] animate-pulse" />
         ) : logs.length === 0 ? (
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-12 text-center text-sm text-gray-500">
+          <div className="rounded-2xl bg-white border border-[#E7E5E4] p-12 text-center text-sm text-stone-500">
             No audit events recorded for the selected filter.
           </div>
         ) : (
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] shadow-sm overflow-x-auto">
+          <div className="rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-x-auto animate-page-enter">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E5E7EB] bg-[#F8F8F0]/70 text-xs font-semibold uppercase text-gray-500">
+                <tr className="border-b border-[#E7E5E4] bg-[#FFFEF5] text-xs font-semibold uppercase text-stone-500">
                   <th className="py-3.5 px-4">Seq</th>
                   <th className="py-3.5 px-4">Actor</th>
                   <th className="py-3.5 px-4">Action</th>
                   <th className="py-3.5 px-4">Document</th>
                   <th className="py-3.5 px-4">Timestamp</th>
-                  <th className="py-3.5 px-4">SHA-256 Chain</th>
+                  <th className="py-3.5 px-4">Hash</th>
                   <th className="py-3.5 px-4 text-right">Audit Verification</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB] text-sm">
+              <tbody className="divide-y divide-[#E7E5E4] text-sm">
                 {logs.map((log) => {
                   const verified = log.verificationStatus === 'VERIFIED';
                   return (
-                    <tr key={log.id} className="hover:bg-[#F8F8F0]/40">
-                      <td className="py-3.5 px-4 font-mono text-xs text-gray-500">
+                    <tr key={log.id} className="hover:bg-[#FEF9C3]/20">
+                      <td className="py-3.5 px-4 font-mono text-xs text-stone-500">
                         #{log.sequence}
                       </td>
                       <td className="py-3.5 px-4">
-                        <p className="font-medium text-[#1F2937]">
+                        <p className="font-medium text-[#292524]">
                           {log.actor?.name || 'System User'}
                         </p>
-                        <p className="text-xs text-gray-500 truncate max-w-[200px]">
+                        <p className="text-xs text-stone-500 truncate max-w-[200px]">
                           {log.actor?.email || log.actorSnapshot}
                         </p>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="rounded-lg bg-[#D1FAE5]/70 px-2.5 py-1 text-xs font-semibold text-[#064E3B]">
+                        <span className="rounded-lg bg-[#FEF9C3] border border-[#EAB308]/35 px-2.5 py-1 text-xs font-semibold text-[#292524]">
                           {formatActionLabel(log.action)}
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
                         {log.documentNameSnapshot ? (
-                          <span className="font-medium text-[#1F2937]">
+                          <span className="font-medium text-[#292524]">
                             {log.documentNameSnapshot}
                           </span>
                         ) : (
-                          <span className="text-xs text-gray-400">—</span>
+                          <span className="text-xs text-stone-400">—</span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-gray-600 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-xs text-stone-600 whitespace-nowrap">
                         {formatDateTime(log.createdAt)}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-gray-500">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-stone-500">
                         {log.currentHash.slice(0, 14)}…
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         {verified ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] px-2.5 py-0.5 text-xs font-semibold text-[#16A34A]">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF9C3] border border-[#EAB308]/40 px-2.5 py-0.5 text-xs font-semibold text-[#A16207]">
                             <ShieldCheck className="h-3.5 w-3.5" />
                             VERIFIED
                           </span>

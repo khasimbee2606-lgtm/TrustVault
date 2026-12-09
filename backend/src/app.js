@@ -21,9 +21,20 @@ export function createApp() {
     })
   );
 
+  const allowedOrigins = new Set([env.CLIENT_ORIGIN]);
+  if (env.NODE_ENV !== 'production') {
+    allowedOrigins.add('http://localhost:5173');
+    allowedOrigins.add('http://127.0.0.1:5173');
+  }
+
   app.use(
     cors({
-      origin: env.CLIENT_ORIGIN,
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.has(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error('CORS origin not allowed'));
+      },
       credentials: true,
     })
   );

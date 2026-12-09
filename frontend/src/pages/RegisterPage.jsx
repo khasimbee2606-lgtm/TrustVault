@@ -50,19 +50,19 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F8F0] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
+    <div className="min-h-screen bg-[#FFFEF5] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center animate-page-enter">
         <Link to="/" className="mb-6">
           <Logo />
         </Link>
-        <h1 className="text-2xl font-bold text-[#064E3B] text-center">Create Your TrustVault</h1>
-        <p className="text-sm text-gray-600 mt-1 text-center">
-          Protected with bcrypt hashing and HTTP-only sessions
+        <h1 className="text-2xl font-bold text-[#292524] text-center">Create Your TrustVault</h1>
+        <p className="text-sm text-stone-600 mt-1 text-center">
+          Start storing and sharing your files privately
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white rounded-2xl border border-[#E5E7EB] shadow-sm p-6 sm:p-8">
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md animate-card-enter">
+        <div className="bg-white rounded-2xl border border-[#E7E5E4] shadow-sm p-6 sm:p-8">
           {error && (
             <div className="mb-5 flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-[#DC2626]">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -72,7 +72,7 @@ export function RegisterPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div>
-              <label htmlFor="name" className="block text-xs font-semibold uppercase tracking-wide text-gray-600 mb-1.5">
+              <label htmlFor="name" className="block text-xs font-semibold uppercase tracking-wide text-stone-600 mb-1.5">
                 Full Name
               </label>
               <input
@@ -82,12 +82,12 @@ export function RegisterPage() {
                 onChange={(e) => setName(e.target.value)}
                 required
                 placeholder="Alex Morgan"
-                className="w-full rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm text-[#1F2937] focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
+                className="w-full rounded-xl border border-[#E7E5E4] px-4 py-2.5 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
               />
             </div>
 
             <div>
-              <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-wide text-gray-600 mb-1.5">
+              <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-wide text-stone-600 mb-1.5">
                 Email Address
               </label>
               <input
@@ -98,12 +98,12 @@ export function RegisterPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 placeholder="alex@company.com"
-                className="w-full rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm text-[#1F2937] focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
+                className="w-full rounded-xl border border-[#E7E5E4] px-4 py-2.5 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
               />
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-xs font-semibold uppercase tracking-wide text-gray-600 mb-1.5">
+              <label htmlFor="password" className="block text-xs font-semibold uppercase tracking-wide text-stone-600 mb-1.5">
                 Password
               </label>
               <div className="relative">
@@ -115,12 +115,12 @@ export function RegisterPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   placeholder="Min 8 chars, letters + numbers"
-                  className="w-full rounded-xl border border-[#E5E7EB] pl-4 pr-11 py-2.5 text-sm text-[#1F2937] focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
+                  className="w-full rounded-xl border border-[#E7E5E4] pl-4 pr-11 py-2.5 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-2.5 text-gray-400 hover:text-[#047857]"
+                  className="absolute right-3 top-2.5 text-stone-400 hover:text-[#A16207]"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -129,7 +129,7 @@ export function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="confirmPassword" className="block text-xs font-semibold uppercase tracking-wide text-gray-600 mb-1.5">
+              <label htmlFor="confirmPassword" className="block text-xs font-semibold uppercase tracking-wide text-stone-600 mb-1.5">
                 Confirm Password
               </label>
               <div className="relative">
@@ -141,12 +141,12 @@ export function RegisterPage() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                   placeholder="Re-enter password"
-                  className="w-full rounded-xl border border-[#E5E7EB] pl-4 pr-11 py-2.5 text-sm text-[#1F2937] focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#D1FAE5]"
+                  className="w-full rounded-xl border border-[#E7E5E4] pl-4 pr-11 py-2.5 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirm((prev) => !prev)}
-                  className="absolute right-3 top-2.5 text-gray-400 hover:text-[#047857]"
+                  className="absolute right-3 top-2.5 text-stone-400 hover:text-[#A16207]"
                   aria-label={showConfirm ? 'Hide password' : 'Show password'}
                 >
                   {showConfirm ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -157,16 +157,16 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-emerald w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold mt-2 cursor-pointer"
+              className="btn-yellow w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm mt-2 cursor-pointer"
             >
               <ShieldCheck className="h-4 w-4" />
-              {submitting ? 'Creating Secure Vault...' : 'Get Started'}
+              {submitting ? 'Creating Account...' : 'Get Started'}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-gray-600">
+          <p className="mt-6 text-center text-sm text-stone-600">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-[#047857] hover:underline">
+            <Link to="/login" className="font-semibold text-[#A16207] hover:underline">
               Sign in
             </Link>
           </p>

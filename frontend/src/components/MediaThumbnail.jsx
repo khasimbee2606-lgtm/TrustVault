@@ -26,7 +26,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
         <button
           type="button"
           onClick={onClick}
-          className="h-10 w-10 shrink-0 rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#F8F8F0] cursor-pointer"
+          className="h-10 w-10 shrink-0 rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FFFEF5] cursor-pointer"
         >
           <img
             src={`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1`}
@@ -43,7 +43,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
         <button
           type="button"
           onClick={onClick}
-          className="relative h-10 w-10 shrink-0 rounded-xl overflow-hidden border border-[#047857]/30 bg-[#064E3B] cursor-pointer"
+          className="relative h-10 w-10 shrink-0 rounded-xl overflow-hidden border border-[#EAB308]/40 bg-[#292524] cursor-pointer"
         >
           <video
             src={`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1#t=0.3`}
@@ -54,7 +54,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
             className="h-full w-full object-cover opacity-80"
           />
           <span className="absolute inset-0 flex items-center justify-center bg-black/25">
-            <Play className="h-3.5 w-3.5 fill-white text-white" />
+            <Play className="h-3.5 w-3.5 fill-[#FEF9C3] text-[#FEF9C3]" />
           </span>
         </button>
       );
@@ -67,7 +67,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
       <button
         type="button"
         onClick={onClick}
-        className="w-full aspect-[16/9] rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#F8F8F0] mb-3 group/thumb relative cursor-pointer"
+        className="w-full aspect-[16/9] rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FFFEF5] mb-3 group/thumb relative cursor-pointer"
       >
         <img
           src={`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1`}
@@ -85,7 +85,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
       <button
         type="button"
         onClick={onClick}
-        className="w-full aspect-[16/9] rounded-xl overflow-hidden border border-[#047857]/30 bg-[#064E3B] mb-3 group/thumb relative cursor-pointer"
+        className="w-full aspect-[16/9] rounded-xl overflow-hidden border border-[#EAB308]/40 bg-[#292524] mb-3 group/thumb relative cursor-pointer"
       >
         <video
           src={`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1#t=0.3`}
@@ -96,8 +96,8 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
           className="h-full w-full object-cover opacity-85 transition-transform duration-300 group-hover/thumb:scale-105"
         />
         <div className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover/thumb:bg-black/35 transition-colors">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#047857]/95 text-white shadow-lg ring-2 ring-white/80 transition-transform duration-200 group-hover/thumb:scale-110">
-            <Play className="h-5 w-5 fill-white ml-0.5" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAB308] text-[#292524] shadow-lg ring-2 ring-[#FEF9C3] transition-transform duration-200 group-hover/thumb:scale-110">
+            <Play className="h-5 w-5 fill-[#292524] ml-0.5" />
           </div>
         </div>
       </button>

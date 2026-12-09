@@ -6,8 +6,8 @@ export function Logo({ light = false, compact = false }) {
       <div
         className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-sm ${
           light
-            ? 'bg-white/15 border border-white/25 text-white'
-            : 'bg-gradient-to-br from-[#047857] to-[#064E3B] text-white'
+            ? 'bg-[#FEF9C3]/20 border border-[#FEF9C3]/35 text-[#FEF9C3]'
+            : 'bg-gradient-to-br from-[#EAB308] to-[#A16207] text-white'
         }`}
       >
         <svg
@@ -46,17 +46,17 @@ export function Logo({ light = false, compact = false }) {
         <div className="flex flex-col leading-none">
           <span
             className={`font-bold tracking-tight text-lg ${
-              light ? 'text-white' : 'text-[#064E3B]'
+              light ? 'text-white' : 'text-[#292524]'
             }`}
           >
             TrustVault
           </span>
           <span
-            className={`text-[10px] font-medium uppercase tracking-widest mt-0.5 ${
-              light ? 'text-[#D1FAE5]/85' : 'text-[#047857]'
+            className={`text-[10px] font-semibold uppercase tracking-widest mt-0.5 ${
+              light ? 'text-[#FEF9C3]' : 'text-[#A16207]'
             }`}
           >
-            Secure Drive
+            Cloud Drive
           </span>
         </div>
       )}

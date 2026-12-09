@@ -20,6 +20,7 @@ async function resetDatabase() {
   await prisma.$executeRawUnsafe('ALTER TABLE "AuditLog" ENABLE TRIGGER audit_log_append_only_trigger');
   await prisma.$executeRawUnsafe('ALTER SEQUENCE "AuditLog_sequence_seq" RESTART WITH 1');
 
+  await prisma.pendingInvitation.deleteMany({});
   await prisma.documentPermission.deleteMany({});
   await prisma.document.deleteMany({});
   await prisma.session.deleteMany({});
@@ -487,5 +488,111 @@ describe('TrustVault Critical Backend Security Suite (G1 - G5)', () => {
     await userBAgent.get(`/api/documents/${vid.id}/preview`).set('Range', 'bytes=0-4').expect(206);
     await ownerAgent.delete(`/api/documents/${vid.id}/share/${userBLogin.body.user.id}`).expect(200);
     await userBAgent.get(`/api/documents/${vid.id}/preview`).expect(403);
+  });
+
+  it('15. Persists user profile, uploaded files, shared files, and dashboard stats across logout and re-login', async () => {
+    const email = 'persist-user@trustvault.test';
+    const password = 'Password123';
+
+    // 1. Register and update profile
+    const session1 = request.agent(app);
+    const regRes = await session1.post('/api/auth/register').send({
+      name: 'Initial Name',
+      email,
+      password,
+    });
+    expect(regRes.status).toBe(201);
+
+    await session1.patch('/api/auth/profile').send({ name: 'Persistent User' }).expect(200);
+
+    // 2. Upload a file
+    const uploadRes = await session1
+      .post('/api/documents/upload')
+      .attach('file', Buffer.from('Persisted File Body', 'utf8'), {
+        filename: 'persisted-doc.txt',
+        contentType: 'text/plain',
+      });
+    expect(uploadRes.status).toBe(201);
+    const docId = uploadRes.body.document.id;
+
+    // 3. Log out
+    await session1.post('/api/auth/logout').expect(200);
+    await session1.get('/api/documents').expect(401);
+
+    // 4. Log back in with a fresh HTTP agent using the same email
+    const session2 = request.agent(app);
+    const loginRes = await session2.post('/api/auth/login').send({
+      email: 'PERSIST-USER@trustvault.test',
+      password,
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.user.name).toBe('Persistent User');
+    expect(loginRes.body.user.storageUsed).toBeGreaterThan(0);
+
+    // 5. Verify My Drive, Dashboard stats, and download all reflect persisted data
+    const driveRes = await session2.get('/api/documents');
+    expect(driveRes.status).toBe(200);
+    expect(driveRes.body.documents).toHaveLength(1);
+    expect(driveRes.body.documents[0].id).toBe(docId);
+
+    const dashRes = await session2.get('/api/documents/dashboard');
+    expect(dashRes.status).toBe(200);
+    expect(dashRes.body.totalDocuments).toBe(1);
+    expect(dashRes.body.storageUsed).toBe(uploadRes.body.document.size);
+
+    const dlRes = await session2.get(`/api/documents/${docId}/download`);
+    expect(dlRes.status).toBe(200);
+    expect(dlRes.text).toBe('Persisted File Body');
+  });
+
+  it('16. Supports email-based sharing for registered emails and pending invitations for unregistered emails', async () => {
+    const owner = await registerAgent('Owner', 'invite-owner@trustvault.test');
+    const existingUser = await registerAgent('Existing', 'existing-recipient@trustvault.test');
+
+    const doc1 = await uploadSampleDocument(owner.agent, 'direct-email-share.pdf', '%PDF-1.4\nDirect');
+    const doc2 = await uploadSampleDocument(owner.agent, 'invited-share.txt', 'Invited Secret');
+    const doc3 = await uploadSampleDocument(owner.agent, 'revoked-invite.txt', 'Revoked Invite');
+
+    // Share by email with an existing registered user
+    const directRes = await owner.agent
+      .post(`/api/documents/${doc1.id}/share`)
+      .send({ email: 'EXISTING-RECIPIENT@trustvault.test', permission: 'VIEW' });
+    expect(directRes.status).toBe(201);
+    expect(directRes.body.type).toBe('permission');
+
+    const existingShared = await existingUser.agent.get('/api/documents/shared');
+    expect(existingShared.status).toBe(200);
+    expect(existingShared.body.documents.map((d) => d.id)).toContain(doc1.id);
+
+    // Share by email with an UNREGISTERED email -> creates PendingInvitation (no anonymous access!)
+    const inviteRes = await owner.agent
+      .post(`/api/documents/${doc2.id}/share`)
+      .send({ email: 'newcomer@trustvault.test', permission: 'DOWNLOAD' });
+    expect(inviteRes.status).toBe(201);
+    expect(inviteRes.body.type).toBe('invitation');
+
+    const inviteToRevokeRes = await owner.agent
+      .post(`/api/documents/${doc3.id}/share`)
+      .send({ email: 'newcomer@trustvault.test', permission: 'VIEW' });
+    expect(inviteToRevokeRes.status).toBe(201);
+
+    // Owner revokes doc3 pending invitation before newcomer registers
+    await owner.agent
+      .delete(`/api/documents/${doc3.id}/invitations/${inviteToRevokeRes.body.invitation.id}`)
+      .expect(200);
+
+    // Unauthenticated users still cannot access doc2
+    await request(app).get(`/api/documents/${doc2.id}/preview`).expect(401);
+
+    // Newcomer registers with invited email -> automatically receives active permission for doc2 (but NOT revoked doc3)
+    const newcomer = await registerAgent('Newcomer', 'newcomer@trustvault.test');
+    const newcomerShared = await newcomer.agent.get('/api/documents/shared');
+    expect(newcomerShared.status).toBe(200);
+    expect(newcomerShared.body.documents).toHaveLength(1);
+    expect(newcomerShared.body.documents[0].id).toBe(doc2.id);
+    expect(newcomerShared.body.documents[0].permission).toBe('DOWNLOAD');
+
+    await newcomer.agent.get(`/api/documents/${doc2.id}/download`).expect(200);
+    await newcomer.agent.get(`/api/documents/${doc3.id}/preview`).expect(403);
   });
 });

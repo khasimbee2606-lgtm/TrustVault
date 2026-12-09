@@ -8,7 +8,7 @@ import {
   Star,
   Trash2,
   ShieldCheck,
-  Settings,
+  UserCircle2,
   LogOut,
   Menu,
   X,
@@ -27,7 +27,7 @@ const navItems = [
   { to: '/starred', label: 'Starred', icon: Star },
   { to: '/trash', label: 'Trash', icon: Trash2 },
   { to: '/audit-logs', label: 'Security & Audit Logs', icon: ShieldCheck },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/settings', label: 'Profile & Settings', icon: UserCircle2 },
 ];
 
 export function AppLayout({ children, onQuickUpload }) {
@@ -42,17 +42,17 @@ export function AppLayout({ children, onQuickUpload }) {
   };
 
   const renderSidebarContent = (isCollapsed = false) => (
-    <div className="flex h-full flex-col bg-[#064E3B] text-white">
+    <div className="flex h-full flex-col bg-[#854D0E] text-white border-r border-[#A16207]/40">
       <div
         className={`flex items-center ${
           isCollapsed ? 'justify-center px-3' : 'justify-between px-5'
-        } py-5 border-b border-white/10 transition-all duration-200`}
+        } py-5 border-b border-white/15 transition-all duration-200`}
       >
         <Logo light compact={isCollapsed} />
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="lg:hidden rounded-lg p-1.5 text-[#D1FAE5] hover:bg-white/10"
+          className="lg:hidden rounded-lg p-1.5 text-[#FEF9C3] hover:bg-white/10"
           aria-label="Close navigation"
         >
           <X className="h-5 w-5" />
@@ -61,7 +61,7 @@ export function AppLayout({ children, onQuickUpload }) {
           <button
             type="button"
             onClick={() => setCollapsed(true)}
-            className="hidden lg:inline-flex rounded-lg p-1.5 text-[#D1FAE5]/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+            className="hidden lg:inline-flex rounded-lg p-1.5 text-[#FEF9C3]/85 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
             title="Collapse sidebar"
           >
             <PanelLeftClose className="h-4 w-4" />
@@ -74,7 +74,7 @@ export function AppLayout({ children, onQuickUpload }) {
           <button
             type="button"
             onClick={() => setCollapsed(false)}
-            className="rounded-lg p-2 text-[#D1FAE5]/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+            className="rounded-lg p-2 text-[#FEF9C3]/85 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
             title="Expand sidebar"
           >
             <PanelLeftOpen className="h-4 w-4" />
@@ -91,12 +91,12 @@ export function AppLayout({ children, onQuickUpload }) {
               onQuickUpload();
             }}
             title="Upload Document"
-            className={`w-full flex items-center justify-center gap-2 rounded-xl bg-white ${
+            className={`w-full flex items-center justify-center gap-2 rounded-xl bg-[#EAB308] ${
               isCollapsed ? 'p-2.5' : 'px-4 py-2.5'
-            } text-sm font-semibold text-[#064E3B] shadow-sm hover:bg-[#D1FAE5] active:scale-[0.98] transition-all cursor-pointer`}
+            } text-sm font-bold text-[#292524] shadow-sm hover:bg-[#FACC15] active:scale-[0.98] transition-all cursor-pointer`}
           >
-            <UploadCloud className="h-4 w-4 text-[#047857] shrink-0" />
-            {!isCollapsed && <span>Upload Document</span>}
+            <UploadCloud className="h-4 w-4 shrink-0" />
+            {!isCollapsed && <span>Upload File</span>}
           </button>
         </div>
       )}
@@ -115,17 +115,21 @@ export function AppLayout({ children, onQuickUpload }) {
                   isCollapsed ? 'justify-center px-2.5' : 'gap-3 px-3.5'
                 } rounded-xl py-2.5 text-sm font-medium transition-all duration-200 ${
                   isActive
-                    ? 'bg-[#047857] text-white shadow-sm ring-1 ring-white/20'
-                    : 'text-[#D1FAE5]/85 hover:bg-white/10 hover:text-white'
+                    ? 'bg-[#FEF9C3] text-[#292524] font-semibold shadow-sm'
+                    : 'text-[#FEF9C3]/90 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
                   {isActive && !isCollapsed && (
-                    <span className="absolute left-1 top-2 bottom-2 w-1 rounded-full bg-[#D1FAE5] transition-all" />
+                    <span className="absolute left-1 top-2 bottom-2 w-1 rounded-full bg-[#EAB308] transition-all" />
                   )}
-                  <Icon className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${
+                      isActive ? 'text-[#A16207]' : ''
+                    }`}
+                  />
                   {!isCollapsed && <span className="truncate">{item.label}</span>}
                 </>
               )}
@@ -134,20 +138,24 @@ export function AppLayout({ children, onQuickUpload }) {
         })}
       </nav>
 
-      <div className="border-t border-white/10 p-3.5">
+      <div className="border-t border-white/15 p-3.5">
         {!isCollapsed ? (
-          <div className="flex items-center gap-3 rounded-xl bg-white/10 px-3 py-2.5 mb-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#047857] text-sm font-bold text-white border border-white/20">
+          <NavLink
+            to="/settings"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-3 rounded-xl bg-white/10 hover:bg-white/15 px-3 py-2.5 mb-3 transition-colors"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EAB308] text-sm font-bold text-[#292524] border border-[#FEF9C3]/50">
               {user?.name?.charAt(0)?.toUpperCase() || 'U'}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-white">{user?.name}</p>
-              <p className="truncate text-xs text-[#D1FAE5]/80">{user?.email}</p>
+              <p className="truncate text-xs text-[#FEF9C3]/85">{user?.email}</p>
             </div>
-          </div>
+          </NavLink>
         ) : (
           <div className="flex justify-center mb-3" title={`${user?.name} (${user?.email})`}>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#047857] text-sm font-bold text-white border border-white/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EAB308] text-sm font-bold text-[#292524] border border-[#FEF9C3]/50">
               {user?.name?.charAt(0)?.toUpperCase() || 'U'}
             </div>
           </div>
@@ -156,7 +164,7 @@ export function AppLayout({ children, onQuickUpload }) {
           type="button"
           onClick={handleLogout}
           title="Sign Out"
-          className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-xs font-medium text-[#D1FAE5] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 rounded-xl border border-[#FEF9C3]/25 px-3 py-2 text-xs font-medium text-[#FEF9C3] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
         >
           <LogOut className="h-4 w-4 shrink-0" />
           {!isCollapsed && <span>Sign Out</span>}
@@ -166,7 +174,7 @@ export function AppLayout({ children, onQuickUpload }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#F8F8F0] flex">
+    <div className="min-h-screen bg-[#FFFEF5] flex">
       {/* Desktop Sidebar */}
       <aside
         className={`hidden lg:block shrink-0 sticky top-0 h-screen transition-all duration-300 ease-out ${
@@ -191,11 +199,11 @@ export function AppLayout({ children, onQuickUpload }) {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between bg-white border-b border-[#E5E7EB] px-4 py-3">
+        <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between bg-white border-b border-[#E7E5E4] px-4 py-3">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="rounded-lg p-2 text-[#1F2937] hover:bg-[#F8F8F0]"
+            className="rounded-lg p-2 text-[#292524] hover:bg-[#FEF9C3]/40"
             aria-label="Open navigation"
           >
             <Menu className="h-5 w-5" />

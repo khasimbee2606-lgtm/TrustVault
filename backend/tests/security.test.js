@@ -10,6 +10,7 @@ import { prisma } from '../src/lib/prisma.js';
 import { env } from '../src/config/env.js';
 import { verifyAuditChain } from '../src/services/auditService.js';
 import { seedDevAccounts } from '../src/services/seedDevAccounts.js';
+import { setMailTransportForTest } from '../src/services/emailService.js';
 
 const app = createApp();
 
@@ -594,5 +595,81 @@ describe('TrustVault Critical Backend Security Suite (G1 - G5)', () => {
 
     await newcomer.agent.get(`/api/documents/${doc2.id}/download`).expect(200);
     await newcomer.agent.get(`/api/documents/${doc3.id}/preview`).expect(403);
+  });
+
+  it('17. Enforces invitation token email match, single-use, revocation status tracking, and optional SMTP delivery', async () => {
+    const sentEmails = [];
+    setMailTransportForTest({
+      sendMail: async (mail) => {
+        sentEmails.push(mail);
+        return { messageId: 'test-msg-001' };
+      },
+    });
+
+    try {
+      const owner = await registerAgent('Owner', 'token-owner@trustvault.test');
+      const wrongUser = await registerAgent('Wrong User', 'wrong-user@trustvault.test');
+
+      const doc = await uploadSampleDocument(owner.agent, 'board-deck.pdf', '%PDF-1.4\nBoard Deck');
+
+      const inviteRes = await owner.agent
+        .post(`/api/documents/${doc.id}/share`)
+        .send({ email: 'invited-guest@trustvault.test', permission: 'VIEW' });
+      expect(inviteRes.status).toBe(201);
+      expect(inviteRes.body.type).toBe('invitation');
+      expect(inviteRes.body.inviteUrl).toContain('/invite/');
+      expect(inviteRes.body.emailStatus.sent).toBe(true);
+      expect(sentEmails).toHaveLength(1);
+      expect(sentEmails[0].to).toBe('invited-guest@trustvault.test');
+
+      const rawToken = inviteRes.body.inviteUrl.split('/invite/')[1];
+
+      // Public inspect shows masked email & PENDING status ONLY (never document content)
+      const inspectRes = await request(app).get(`/api/invitations/${rawToken}`);
+      expect(inspectRes.status).toBe(200);
+      expect(inspectRes.body.invitation.status).toBe('PENDING');
+      expect(inspectRes.body.invitation.requiresAuth).toBe(true);
+      expect(inspectRes.body.invitation.maskedEmail).not.toBe('invited-guest@trustvault.test');
+
+      // Wrong authenticated user cannot accept the invitation
+      const wrongAccept = await wrongUser.agent.post(`/api/invitations/${rawToken}/accept`);
+      expect(wrongAccept.status).toBe(403);
+
+      // Registering invited user activates invitation automatically AND updates status to ACCEPTED
+      const guest = await registerAgent('Guest', 'invited-guest@trustvault.test');
+
+      // Reusing the already-accepted token is blocked with 409 Conflict
+      const reuseAttempt = await guest.agent.post(`/api/invitations/${rawToken}/accept`);
+      expect(reuseAttempt.status).toBe(409);
+
+      // Owner sees ACCEPTED status in permissions list
+      const permsRes = await owner.agent.get(`/api/documents/${doc.id}/permissions`);
+      expect(permsRes.status).toBe(200);
+      expect(permsRes.body.permissions).toHaveLength(1);
+      expect(permsRes.body.invitations[0].status).toBe('ACCEPTED');
+
+      // Second invitation -> revoked by owner -> shows REVOKED status and blocks acceptance
+      const invite2Res = await owner.agent
+        .post(`/api/documents/${doc.id}/share`)
+        .send({ email: 'revoked-guest@trustvault.test', permission: 'DOWNLOAD' });
+      expect(invite2Res.status).toBe(201);
+      const token2 = invite2Res.body.inviteUrl.split('/invite/')[1];
+
+      await owner.agent
+        .delete(`/api/documents/${doc.id}/invitations/${invite2Res.body.invitation.id}`)
+        .expect(200);
+
+      const permsAfterRevoke = await owner.agent.get(`/api/documents/${doc.id}/permissions`);
+      const revokedRow = permsAfterRevoke.body.invitations.find(
+        (i) => i.id === invite2Res.body.invitation.id
+      );
+      expect(revokedRow.status).toBe('REVOKED');
+
+      const revokedGuest = await registerAgent('Revoked Guest', 'revoked-guest@trustvault.test');
+      await revokedGuest.agent.post(`/api/invitations/${token2}/accept`).expect(403);
+      await revokedGuest.agent.get(`/api/documents/${doc.id}/preview`).expect(403);
+    } finally {
+      setMailTransportForTest(null);
+    }
   });
 });

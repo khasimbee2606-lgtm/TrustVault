@@ -9,6 +9,7 @@ import {
   requireAuth,
 } from '../middleware/auth.js';
 import { recordAuditEvent } from '../services/auditService.js';
+import { activatePendingInvitationsForUser } from '../services/invitationService.js';
 import { env } from '../config/env.js';
 
 const router = express.Router();
@@ -75,37 +76,11 @@ router.post('/register', async (req, res, next) => {
         },
       });
 
-      // Convert any pending email invitations into active permissions for the newly registered user
-      const pendingInvitations = await tx.pendingInvitation.findMany({
-        where: { email },
-        include: { document: { select: { id: true, name: true, isTrashed: true } } },
+      // Activate any valid PENDING email invitations matching this newly registered email
+      const claimedInvitations = await activatePendingInvitationsForUser({
+        tx,
+        user: created,
       });
-
-      for (const inv of pendingInvitations) {
-        if (!inv.document || inv.document.isTrashed) continue;
-        await tx.documentPermission.upsert({
-          where: {
-            documentId_userId: {
-              documentId: inv.documentId,
-              userId: created.id,
-            },
-          },
-          update: {
-            permission: inv.permission,
-            grantedById: inv.invitedById,
-          },
-          create: {
-            documentId: inv.documentId,
-            userId: created.id,
-            grantedById: inv.invitedById,
-            permission: inv.permission,
-          },
-        });
-      }
-
-      if (pendingInvitations.length > 0) {
-        await tx.pendingInvitation.deleteMany({ where: { email } });
-      }
 
       await recordAuditEvent(
         {
@@ -114,7 +89,7 @@ router.post('/register', async (req, res, next) => {
           action: 'USER_REGISTER',
           metadata: {
             email: created.email,
-            claimedInvitations: pendingInvitations.length,
+            claimedInvitations,
           },
           idempotencyKey,
         },
@@ -165,6 +140,8 @@ router.post('/login', async (req, res, next) => {
           expiresAt,
         },
       });
+
+      await activatePendingInvitationsForUser({ tx, user });
 
       await recordAuditEvent(
         {

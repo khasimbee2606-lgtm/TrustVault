@@ -76,8 +76,14 @@ Configure the following variables in `backend/.env`:
 | `DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/trustvault?schema=public` |
 | `SESSION_SECRET` | HMAC secret for hashing session tokens | `replace-with-random-64-char-hex` |
 | `SESSION_TTL_HOURS` | Server-side session lifetime in hours | `24` |
-| `MAX_FILE_SIZE_MB` | Maximum single upload file size in MB | `25` |
+| `MAX_FILE_SIZE_MB` | Maximum single upload file size in MB | `100` |
 | `UPLOAD_DIR` | Private filesystem directory for stored files | `./storage/uploads` |
+| `INVITE_TTL_DAYS` | Lifetime in days for pending email invitations | `7` |
+| `SMTP_HOST` | Optional SMTP server host for invitation emails | `smtp.example.com` |
+| `SMTP_PORT` | SMTP port (`587` or `465`) | `587` |
+| `SMTP_SECURE` | Use implicit TLS (`true` for 465, `false` for STARTTLS) | `false` |
+| `SMTP_USER` / `SMTP_PASS` | Optional SMTP authentication credentials | — |
+| `SMTP_FROM` | Sender address for invitation emails | `TrustVault <no-reply@trustvault.local>` |
 
 For frontend builds pointing to a separate API domain, set `VITE_API_URL` (defaults to `/api` via Vite proxy in development).
 

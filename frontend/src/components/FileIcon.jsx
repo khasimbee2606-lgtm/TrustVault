@@ -22,21 +22,21 @@ export function FileTypeIcon({ mimeType = '', name = '', className = 'h-5 w-5' }
   }
   if (lower.includes('image/') || /\.(jpg|jpeg|png|gif|webp)$/i.test(lower)) {
     return (
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#A16207] border border-[#EAB308]/40">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF08A] text-[#A16207] border border-[#FDE68A]">
         <FileImage className={className} />
       </div>
     );
   }
   if (lower.includes('presentation') || lower.includes('powerpoint') || /\.(ppt|pptx)$/i.test(lower)) {
     return (
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-[#854D0E] border border-[#EAB308]/40">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#A16207] border border-[#FDE68A]">
         <Presentation className={className} />
       </div>
     );
   }
   if (lower.includes('sheet') || lower.includes('csv') || lower.includes('excel') || /\.(xls|xlsx|csv)$/i.test(lower)) {
     return (
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF9C3]/80 text-[#A16207] border border-[#E7E5E4]">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF08A]/70 text-[#A16207] border border-[#FDE68A]">
         <FileSpreadsheet className={className} />
       </div>
     );
@@ -49,28 +49,28 @@ export function FileTypeIcon({ mimeType = '', name = '', className = 'h-5 w-5' }
     /\.(pdf|doc|docx|txt|md)$/i.test(lower)
   ) {
     return (
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFFEF5] text-[#A16207] border border-[#EAB308]/50">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF8D6] text-[#A16207] border border-[#FDE68A]">
         <FileText className={className} />
       </div>
     );
   }
   if (lower.includes('json') || lower.includes('javascript') || lower.includes('html') || lower.includes('xml')) {
     return (
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF9C3]/50 text-[#292524] border border-[#E7E5E4]">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#292524] border border-[#FDE68A]">
         <FileCode2 className={className} />
       </div>
     );
   }
   if (lower.includes('zip') || lower.includes('tar') || lower.includes('gzip') || lower.includes('rar')) {
     return (
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#854D0E] border border-[#EAB308]/40">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF08A] text-[#A16207] border border-[#FDE68A]">
         <FileArchive className={className} />
       </div>
     );
   }
 
   return (
-    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFFEF5] text-[#A16207] border border-[#E7E5E4]">
+    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF8D6] text-[#A16207] border border-[#FDE68A]">
       <FileIconBase className={className} />
     </div>
   );

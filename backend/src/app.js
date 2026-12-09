@@ -9,6 +9,7 @@ import authRoutes from './routes/auth.js';
 import userRoutes from './routes/users.js';
 import documentRoutes from './routes/documents.js';
 import auditLogRoutes from './routes/auditLogs.js';
+import invitationRoutes from './routes/invitations.js';
 
 export function createApp() {
   const app = express();
@@ -62,6 +63,7 @@ export function createApp() {
   app.use('/api/users', userRoutes);
   app.use('/api/documents', documentRoutes);
   app.use('/api/audit-logs', auditLogRoutes);
+  app.use('/api/invitations', invitationRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'API route not found' });

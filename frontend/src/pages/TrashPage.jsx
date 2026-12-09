@@ -65,31 +65,31 @@ export function TrashPage() {
         )}
 
         {loading ? (
-          <div className="h-48 rounded-2xl bg-white border border-[#E7E5E4] animate-pulse" />
+          <div className="h-48 rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] animate-pulse" />
         ) : documents.length === 0 ? (
-          <div className="rounded-2xl bg-white border border-[#E7E5E4] p-12 text-center shadow-sm">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF9C3] text-[#A16207] mb-3">
+          <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-12 text-center shadow-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF08A] text-[#A16207] mb-3">
               <Trash2 className="h-6 w-6" />
             </div>
             <h3 className="font-bold text-[#292524]">Trash is empty</h3>
-            <p className="text-sm text-stone-500 mt-1">
+            <p className="text-sm text-stone-600 mt-1">
               Deleted files appear here before permanent removal.
             </p>
           </div>
         ) : (
-          <div className="rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-x-auto animate-page-enter">
+          <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-sm overflow-x-auto animate-page-enter">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E7E5E4] bg-[#FFFEF5] text-xs font-semibold uppercase text-stone-500">
+                <tr className="border-b border-[#FDE68A] bg-[#FEF9C3]/50 text-xs font-bold uppercase text-[#A16207]">
                   <th className="py-3.5 px-5">File</th>
                   <th className="py-3.5 px-5">Size</th>
                   <th className="py-3.5 px-5">Moved to Trash</th>
                   <th className="py-3.5 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E5E4] text-sm">
+              <tbody className="divide-y divide-[#FDE68A] text-sm">
                 {documents.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-[#FEF9C3]/20">
+                  <tr key={doc.id} className="hover:bg-[#FEF08A]/35 transition-colors">
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-3">
                         <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />

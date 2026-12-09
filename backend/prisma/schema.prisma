@@ -12,6 +12,12 @@ enum PermissionLevel {
   DOWNLOAD
 }
 
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
 enum AuditAction {
   USER_REGISTER
   USER_LOGIN
@@ -103,19 +109,25 @@ model DocumentPermission {
 }
 
 model PendingInvitation {
-  id          String          @id @default(uuid())
-  documentId  String
-  document    Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  email       String
-  invitedById String
-  invitedBy   User            @relation("SentInvitations", fields: [invitedById], references: [id], onDelete: Cascade)
-  permission  PermissionLevel
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  id           String           @id @default(uuid())
+  documentId   String
+  document     Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  email        String
+  invitedById  String
+  invitedBy    User             @relation("SentInvitations", fields: [invitedById], references: [id], onDelete: Cascade)
+  permission   PermissionLevel
+  status       InvitationStatus @default(PENDING)
+  tokenHash    String?          @unique
+  expiresAt    DateTime?
+  acceptedAt   DateTime?
+  acceptedById String?
+  revokedAt    DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
-  @@unique([documentId, email])
   @@index([email])
   @@index([documentId])
+  @@index([documentId, email, status])
 }
 
 model AuditLog {

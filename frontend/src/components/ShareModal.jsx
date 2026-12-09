@@ -9,11 +9,35 @@ import {
   Loader2,
   Mail,
   Clock,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { formatShortDate } from '../utils/format';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function InvitationStatusBadge({ status }) {
+  if (status === 'ACCEPTED') {
+    return (
+      <span className="rounded-full bg-[#FEF9C3] border border-[#EAB308]/50 px-2.5 py-0.5 text-[11px] font-bold text-[#A16207]">
+        Accepted
+      </span>
+    );
+  }
+  if (status === 'REVOKED') {
+    return (
+      <span className="rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-[11px] font-bold text-[#DC2626]">
+        Revoked
+      </span>
+    );
+  }
+  return (
+    <span className="rounded-full bg-[#FEF08A] border border-[#EAB308]/50 px-2.5 py-0.5 text-[11px] font-bold text-[#292524]">
+      Pending
+    </span>
+  );
+}
 
 export function ShareModal({ document, onClose, onUpdated }) {
   const [query, setQuery] = useState('');
@@ -28,12 +52,14 @@ export function ShareModal({ document, onClose, onUpdated }) {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [latestInviteLink, setLatestInviteLink] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const showSuccessToast = (msg) => {
     setToast(msg);
     setTimeout(() => {
       setToast((prev) => (prev === msg ? '' : prev));
-    }, 4000);
+    }, 5000);
   };
 
   const loadPermissions = useCallback(async () => {
@@ -58,6 +84,8 @@ export function ShareModal({ document, onClose, onUpdated }) {
     setPermission('VIEW');
     setError('');
     setToast('');
+    setLatestInviteLink('');
+    setCopiedLink(false);
     loadPermissions();
   }, [document?.id, loadPermissions]);
 
@@ -88,17 +116,22 @@ export function ShareModal({ document, onClose, onUpdated }) {
   if (!document) return null;
 
   const sharedUserIds = new Set(permissions.map((p) => p.user.id));
-  const pendingEmails = new Set(invitations.map((i) => i.email.toLowerCase()));
+  const pendingEmails = new Set(
+    invitations.filter((i) => i.status === 'PENDING').map((i) => i.email.toLowerCase())
+  );
   const trimmedQuery = query.trim();
   const isQueryValidEmail = EMAIL_REGEX.test(trimmedQuery);
 
   const handleShare = async (e) => {
     e.preventDefault();
     setError('');
+    setLatestInviteLink('');
+    setCopiedLink(false);
 
     let payload = null;
     let displayLabel = '';
 
+    // Allow direct email entry without requiring dropdown selection
     if (selectedUser) {
       if (sharedUserIds.has(selectedUser.id)) {
         setError(`${selectedUser.name} already has access. Update or revoke it below.`);
@@ -115,16 +148,16 @@ export function ShareModal({ document, onClose, onUpdated }) {
       payload = { email: normalized, permission };
       displayLabel = normalized;
     } else {
-      const exactNameOrEmail = searchResults.find(
+      const exactMatch = searchResults.find(
         (u) =>
           u.email.toLowerCase() === trimmedQuery.toLowerCase() ||
           u.name.toLowerCase() === trimmedQuery.toLowerCase()
       );
-      if (exactNameOrEmail) {
-        payload = { userId: exactNameOrEmail.id, permission };
-        displayLabel = exactNameOrEmail.email;
+      if (exactMatch) {
+        payload = { userId: exactMatch.id, permission };
+        displayLabel = exactMatch.email;
       } else {
-        setError('Enter a valid email address or select a registered user from the list.');
+        setError('Please enter a valid email address.');
         return;
       }
     }
@@ -140,9 +173,13 @@ export function ShareModal({ document, onClose, onUpdated }) {
       });
 
       if (res.type === 'invitation') {
-        showSuccessToast(
-          `Pending ${permission} invitation created for ${displayLabel}. They will gain access once they register and sign in.`
-        );
+        if (res.inviteUrl) {
+          setLatestInviteLink(res.inviteUrl);
+        }
+        const emailNote = res.emailStatus?.sent
+          ? 'Invitation email sent via SMTP.'
+          : 'Share the secure invitation link below so they can register and sign in.';
+        showSuccessToast(`Pending ${permission} invitation created for ${displayLabel}. ${emailNote}`);
       } else {
         showSuccessToast(`Granted ${permission} access to ${displayLabel}.`);
       }
@@ -223,6 +260,7 @@ export function ShareModal({ document, onClose, onUpdated }) {
       await apiRequest(`/documents/${document.id}/invitations/${inv.id}`, {
         method: 'DELETE',
       });
+      setLatestInviteLink('');
       showSuccessToast(`Pending invitation revoked for ${inv.email}.`);
       await loadPermissions();
       onUpdated?.();
@@ -233,22 +271,29 @@ export function ShareModal({ document, onClose, onUpdated }) {
     }
   };
 
+  const copyInviteLink = async () => {
+    if (!latestInviteLink) return;
+    await navigator.clipboard.writeText(latestInviteLink).catch(() => {});
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-xl rounded-2xl bg-white border border-[#E7E5E4] shadow-xl overflow-hidden animate-modal-enter">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4]">
+      <div className="w-full max-w-xl rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-xl overflow-hidden animate-modal-enter">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#FDE68A] bg-[#FFF8D6]">
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-[#292524] truncate">
               Share &ldquo;{document.name}&rdquo;
             </h2>
-            <p className="text-xs text-stone-500 mt-0.5">
-              Share by email with registered users or send a pending invitation.
+            <p className="text-xs text-[#A16207] mt-0.5">
+              Enter any email address directly — registered users get immediate access, unregistered users get a secure invitation.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-stone-400 hover:bg-[#FEF9C3]/60 hover:text-[#292524]"
+            className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -263,21 +308,41 @@ export function ShareModal({ document, onClose, onUpdated }) {
           )}
 
           {toast && (
-            <div className="flex items-center gap-2 rounded-xl bg-[#FEF9C3] border border-[#EAB308]/40 px-3.5 py-2.5 text-sm font-medium text-[#292524] animate-toast-enter">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#A16207]" />
-              <span>{toast}</span>
+            <div className="rounded-xl bg-[#FEF9C3] border border-[#EAB308]/60 px-3.5 py-2.5 text-sm font-medium text-[#292524] animate-toast-enter space-y-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#A16207]" />
+                <span>{toast}</span>
+              </div>
+              {latestInviteLink && (
+                <div className="flex items-center gap-2 rounded-lg bg-[#FFFDF2] border border-[#FDE68A] px-2.5 py-1.5">
+                  <input
+                    type="text"
+                    readOnly
+                    value={latestInviteLink}
+                    className="flex-1 bg-transparent text-xs font-mono text-[#292524] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={copyInviteLink}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#FACC15] hover:bg-[#FEF08A] px-2.5 py-1 text-xs font-bold text-[#292524] cursor-pointer"
+                  >
+                    {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedLink ? 'Copied' : 'Copy Link'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           <form
             onSubmit={handleShare}
-            className="space-y-3 rounded-xl bg-[#FFFEF5] p-4 border border-[#E7E5E4]"
+            className="space-y-3 rounded-xl bg-[#FFF8D6] p-4 border border-[#FDE68A]"
           >
-            <label className="block text-xs font-semibold uppercase tracking-wide text-[#A16207]">
+            <label className="block text-xs font-bold uppercase tracking-wide text-[#A16207]">
               Recipient Email Address
             </label>
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-stone-400" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#A16207]" />
               <input
                 type="text"
                 value={selectedUser ? `${selectedUser.name} (${selectedUser.email})` : query}
@@ -286,8 +351,8 @@ export function ShareModal({ document, onClose, onUpdated }) {
                   setError('');
                   setQuery(e.target.value);
                 }}
-                placeholder="Enter email address or search user..."
-                className="w-full rounded-xl border border-[#E7E5E4] bg-white pl-9 pr-9 py-2 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
+                placeholder="Enter any valid email (e.g. colleague@company.com)..."
+                className="w-full rounded-xl border border-[#FDE68A] bg-[#FFFDF2] pl-9 pr-9 py-2 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF08A]"
               />
               {searching && (
                 <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-[#A16207]" />
@@ -299,15 +364,15 @@ export function ShareModal({ document, onClose, onUpdated }) {
                     setSelectedUser(null);
                     setQuery('');
                   }}
-                  className="absolute right-2.5 top-2 rounded-md p-0.5 text-stone-400 hover:bg-[#FEF9C3]/60 hover:text-[#292524]"
+                  className="absolute right-2.5 top-2 rounded-md p-0.5 text-stone-500 hover:bg-[#FEF08A]"
                   title="Clear selection"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
 
-              {!selectedUser && trimmedQuery.length >= 1 && !searching && (
-                <div className="absolute z-20 mt-1 w-full rounded-xl border border-[#E7E5E4] bg-white shadow-lg max-h-52 overflow-y-auto animate-toast-enter">
+              {!selectedUser && trimmedQuery.length >= 1 && !searching && (searchResults.length > 0 || isQueryValidEmail) && (
+                <div className="absolute z-20 mt-1 w-full rounded-xl border border-[#FDE68A] bg-[#FFFDF2] shadow-lg max-h-52 overflow-y-auto animate-toast-enter">
                   {searchResults.map((u) => {
                     const alreadyShared = sharedUserIds.has(u.id);
                     return (
@@ -322,15 +387,15 @@ export function ShareModal({ document, onClose, onUpdated }) {
                         }}
                         className={`w-full flex items-center justify-between px-3.5 py-2.5 text-left text-sm transition-colors ${
                           alreadyShared
-                            ? 'opacity-55 cursor-not-allowed bg-stone-50'
-                            : 'hover:bg-[#FEF9C3]/60 cursor-pointer'
+                            ? 'opacity-55 cursor-not-allowed bg-[#FFF8D6]/50'
+                            : 'hover:bg-[#FEF08A] cursor-pointer'
                         }`}
                       >
                         <div>
                           <p className="font-semibold text-[#292524]">{u.name}</p>
-                          <p className="text-xs text-stone-500">{u.email}</p>
+                          <p className="text-xs text-stone-600">{u.email}</p>
                         </div>
-                        <span className="text-xs font-semibold text-[#A16207]">
+                        <span className="text-xs font-bold text-[#A16207]">
                           {alreadyShared ? 'Already shared' : 'Select'}
                         </span>
                       </button>
@@ -338,18 +403,12 @@ export function ShareModal({ document, onClose, onUpdated }) {
                   })}
 
                   {searchResults.length === 0 && isQueryValidEmail && (
-                    <div className="px-3.5 py-2.5 text-xs text-[#292524] bg-[#FEF9C3]/50 flex items-center gap-2">
+                    <div className="px-3.5 py-2.5 text-xs text-[#292524] bg-[#FEF9C3] flex items-center gap-2">
                       <Mail className="h-4 w-4 text-[#A16207] shrink-0" />
                       <span>
-                        No account found for <strong>{trimmedQuery}</strong>. Click{' '}
-                        <strong>Grant Access</strong> to create a pending invitation.
+                        Unregistered email: click <strong>Grant Access</strong> to send a secure invitation to{' '}
+                        <strong>{trimmedQuery}</strong>.
                       </span>
-                    </div>
-                  )}
-
-                  {searchResults.length === 0 && !isQueryValidEmail && (
-                    <div className="px-4 py-3 text-xs text-stone-500">
-                      No matching registered users. Enter a full email address to invite someone new.
                     </div>
                   )}
                 </div>
@@ -360,7 +419,7 @@ export function ShareModal({ document, onClose, onUpdated }) {
               <select
                 value={permission}
                 onChange={(e) => setPermission(e.target.value)}
-                className="flex-1 rounded-xl border border-[#E7E5E4] bg-white px-3.5 py-2 text-sm font-medium text-[#292524] focus:border-[#EAB308] focus:outline-none transition-colors"
+                className="flex-1 rounded-xl border border-[#FDE68A] bg-[#FFFDF2] px-3.5 py-2 text-sm font-medium text-[#292524] focus:border-[#EAB308] focus:outline-none"
               >
                 <option value="VIEW">VIEW — Preview only (no download)</option>
                 <option value="DOWNLOAD">DOWNLOAD — Preview &amp; download</option>
@@ -388,27 +447,27 @@ export function ShareModal({ document, onClose, onUpdated }) {
 
           {/* Active Permissions */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-[#A16207] mb-2.5">
               Active Access ({permissions.length})
             </h3>
 
             {loadingPerms ? (
               <p className="text-sm text-stone-500 py-4 text-center">Loading permissions...</p>
             ) : permissions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#E7E5E4] p-5 text-center text-sm text-stone-500">
+              <div className="rounded-xl border border-dashed border-[#FDE68A] bg-[#FFF8D6]/50 p-5 text-center text-sm text-stone-600">
                 No active collaborators yet.
               </div>
             ) : (
-              <div className="divide-y divide-[#E7E5E4] rounded-xl border border-[#E7E5E4]">
+              <div className="divide-y divide-[#FDE68A] rounded-xl border border-[#FDE68A] bg-[#FFFDF2]">
                 {permissions.map((p) => {
                   const isBusy = busyId === p.user.id;
                   return (
-                    <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[#FEF08A]/30 transition-colors">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-[#292524] truncate">
                           {p.user.name}
                         </p>
-                        <p className="text-xs text-stone-500 truncate">
+                        <p className="text-xs text-stone-600 truncate">
                           {p.user.email} • Shared {formatShortDate(p.createdAt)}
                         </p>
                       </div>
@@ -418,10 +477,10 @@ export function ShareModal({ document, onClose, onUpdated }) {
                           value={p.permission}
                           disabled={isBusy}
                           onChange={(e) => handlePermissionChange(p.user, e.target.value)}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
                             p.permission === 'DOWNLOAD'
-                              ? 'bg-[#FEF9C3] border-[#EAB308]/50 text-[#292524]'
-                              : 'bg-[#FFFEF5] border-[#E7E5E4] text-stone-700'
+                              ? 'bg-[#FEF08A] border-[#EAB308] text-[#292524]'
+                              : 'bg-[#FFF8D6] border-[#FDE68A] text-[#292524]'
                           }`}
                         >
                           <option value="VIEW">VIEW</option>
@@ -448,46 +507,62 @@ export function ShareModal({ document, onClose, onUpdated }) {
             )}
           </div>
 
-          {/* Pending Invitations */}
+          {/* Email Invitations with Pending / Accepted / Revoked Status */}
           {invitations.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2.5 flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-[#A16207]" />
-                Pending Email Invitations ({invitations.length})
+              <h3 className="text-xs font-bold uppercase tracking-wide text-[#A16207] mb-2.5 flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                Email Invitations ({invitations.length})
               </h3>
-              <div className="divide-y divide-[#E7E5E4] rounded-xl border border-[#EAB308]/40 bg-[#FFFEF5]">
+              <div className="divide-y divide-[#FDE68A] rounded-xl border border-[#FDE68A] bg-[#FFF8D6]">
                 {invitations.map((inv) => {
                   const isBusy = busyId === inv.id;
+                  const isPending = inv.status === 'PENDING';
                   return (
-                    <div key={inv.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#292524] truncate">
-                          {inv.email}
-                        </p>
-                        <p className="text-xs text-[#A16207]">
-                          Pending account registration • Invited {formatShortDate(inv.createdAt)}
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-[#292524] truncate">
+                            {inv.email}
+                          </p>
+                          <InvitationStatusBadge status={inv.status} />
+                        </div>
+                        <p className="text-xs text-[#A16207] mt-0.5">
+                          {inv.status === 'ACCEPTED'
+                            ? `Accepted ${formatShortDate(inv.acceptedAt)}`
+                            : inv.status === 'REVOKED'
+                            ? `Revoked ${formatShortDate(inv.revokedAt)}`
+                            : `Invited ${formatShortDate(inv.createdAt)} • Must register with this email`}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <select
-                          aria-label={`Invitation permission for ${inv.email}`}
-                          value={inv.permission}
-                          disabled={isBusy}
-                          onChange={(e) => handleInvitationPermissionChange(inv, e.target.value)}
-                          className="rounded-lg border border-[#EAB308]/50 bg-white px-2.5 py-1 text-xs font-semibold text-[#292524] cursor-pointer"
-                        >
-                          <option value="VIEW">VIEW</option>
-                          <option value="DOWNLOAD">DOWNLOAD</option>
-                        </select>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleRevokeInvitation(inv)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-[#DC2626] hover:bg-red-100 transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          <ShieldOff className="h-3.5 w-3.5" />
-                          Revoke
-                        </button>
+                        {isPending ? (
+                          <>
+                            <select
+                              aria-label={`Invitation permission for ${inv.email}`}
+                              value={inv.permission}
+                              disabled={isBusy}
+                              onChange={(e) => handleInvitationPermissionChange(inv, e.target.value)}
+                              className="rounded-lg border border-[#FDE68A] bg-[#FFFDF2] px-2.5 py-1 text-xs font-bold text-[#292524] cursor-pointer"
+                            >
+                              <option value="VIEW">VIEW</option>
+                              <option value="DOWNLOAD">DOWNLOAD</option>
+                            </select>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRevokeInvitation(inv)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-[#DC2626] hover:bg-red-100 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <ShieldOff className="h-3.5 w-3.5" />
+                              Revoke
+                            </button>
+                          </>
+                        ) : (
+                          <span className="rounded-lg border border-[#FDE68A] bg-[#FFFDF2] px-2.5 py-1 text-xs font-semibold text-stone-600">
+                            {inv.permission}
+                          </span>
+                        )}
                       </div>
                     </div>
                   );

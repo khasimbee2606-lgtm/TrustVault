@@ -52,13 +52,13 @@ export function SharedWithMePage() {
             </p>
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-stone-400" />
+            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#A16207]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search shared files..."
-              className="w-full rounded-xl border border-[#E7E5E4] bg-white pl-10 pr-4 py-2 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
+              className="w-full rounded-xl border border-[#FDE68A] bg-[#FFFDF2] pl-10 pr-4 py-2 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF08A]"
             />
           </div>
         </div>
@@ -70,22 +70,22 @@ export function SharedWithMePage() {
         )}
 
         {loading ? (
-          <div className="h-56 rounded-2xl bg-white border border-[#E7E5E4] animate-pulse" />
+          <div className="h-56 rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] animate-pulse" />
         ) : documents.length === 0 ? (
-          <div className="rounded-2xl bg-white border border-[#E7E5E4] p-12 text-center shadow-sm">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF9C3] text-[#A16207] mb-3">
+          <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-12 text-center shadow-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF08A] text-[#A16207] mb-3">
               <Users className="h-6 w-6" />
             </div>
             <h3 className="font-bold text-[#292524]">No shared files</h3>
-            <p className="text-sm text-stone-500 mt-1">
+            <p className="text-sm text-stone-600 mt-1">
               Files shared with your email address will appear here automatically.
             </p>
           </div>
         ) : (
-          <div className="rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-x-auto animate-page-enter">
+          <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-sm overflow-x-auto animate-page-enter">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E7E5E4] bg-[#FFFEF5] text-xs font-semibold uppercase text-stone-500">
+                <tr className="border-b border-[#FDE68A] bg-[#FEF9C3]/50 text-xs font-bold uppercase text-[#A16207]">
                   <th className="py-3.5 px-5">File Name</th>
                   <th className="py-3.5 px-5">Owner</th>
                   <th className="py-3.5 px-5">Permission Level</th>
@@ -93,30 +93,30 @@ export function SharedWithMePage() {
                   <th className="py-3.5 px-5 text-right">Available Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E5E4] text-sm">
+              <tbody className="divide-y divide-[#FDE68A] text-sm">
                 {documents.map((doc) => {
                   const canDownload = doc.permission === 'DOWNLOAD';
                   return (
-                    <tr key={doc.id} className="hover:bg-[#FEF9C3]/20">
+                    <tr key={doc.id} className="hover:bg-[#FEF08A]/35 transition-colors">
                       <td className="py-3.5 px-5">
                         <div className="flex items-center gap-3">
                           <MediaThumbnail doc={doc} compact onClick={() => setPreviewDoc(doc)} />
                           <div>
                             <p className="font-semibold text-[#292524]">{doc.name}</p>
-                            <p className="text-xs text-stone-500">{formatBytes(doc.size)}</p>
+                            <p className="text-xs text-stone-600">{formatBytes(doc.size)}</p>
                           </div>
                         </div>
                       </td>
                       <td className="py-3.5 px-5">
                         <p className="font-medium text-[#292524]">{doc.owner?.name}</p>
-                        <p className="text-xs text-stone-500">{doc.owner?.email}</p>
+                        <p className="text-xs text-stone-600">{doc.owner?.email}</p>
                       </td>
                       <td className="py-3.5 px-5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
                             canDownload
-                              ? 'bg-[#FEF9C3] border border-[#EAB308]/40 text-[#292524]'
-                              : 'bg-stone-100 border border-[#E7E5E4] text-stone-700'
+                              ? 'bg-[#FEF08A] border border-[#EAB308]/50 text-[#292524]'
+                              : 'bg-[#FFF8D6] border border-[#FDE68A] text-[#A16207]'
                           }`}
                         >
                           {!canDownload && <Lock className="h-3 w-3 text-[#A16207]" />}
@@ -131,7 +131,7 @@ export function SharedWithMePage() {
                           <button
                             type="button"
                             onClick={() => setPreviewDoc(doc)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E4] bg-white px-3 py-1.5 text-xs font-semibold text-[#292524] hover:border-[#EAB308] hover:bg-[#FEF9C3]/40 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] bg-white px-3 py-1.5 text-xs font-bold text-[#292524] hover:bg-[#FEF08A] cursor-pointer"
                           >
                             <Eye className="h-3.5 w-3.5" />
                             Preview

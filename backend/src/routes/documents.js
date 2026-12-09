@@ -8,6 +8,11 @@ import { requireAuth } from '../middleware/auth.js';
 import { uploadMiddleware, resolveNormalizedMimeType } from '../middleware/upload.js';
 import { authorizeDocumentAccess } from '../services/accessService.js';
 import { recordAuditEvent } from '../services/auditService.js';
+import {
+  generateInvitationToken,
+  hashInvitationToken,
+} from '../services/invitationService.js';
+import { sendInvitationEmail } from '../services/emailService.js';
 import { env } from '../config/env.js';
 
 const router = express.Router();
@@ -702,8 +707,9 @@ router.delete('/:id', async (req, res, next) => {
       await tx.documentPermission.deleteMany({
         where: { documentId: auth.doc.id },
       });
-      await tx.pendingInvitation.deleteMany({
-        where: { documentId: auth.doc.id },
+      await tx.pendingInvitation.updateMany({
+        where: { documentId: auth.doc.id, status: 'PENDING' },
+        data: { status: 'REVOKED', revokedAt: new Date() },
       });
 
       await tx.document.update({
@@ -755,6 +761,18 @@ router.get('/:id/permissions', async (req, res, next) => {
       }),
       prisma.pendingInvitation.findMany({
         where: { documentId: auth.doc.id },
+        select: {
+          id: true,
+          documentId: true,
+          email: true,
+          permission: true,
+          status: true,
+          expiresAt: true,
+          acceptedAt: true,
+          revokedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
@@ -869,13 +887,12 @@ router.post('/:id/share', async (req, res, next) => {
       return res.status(201).json({ type: 'permission', permission: savedPermission });
     }
 
-    // Recipient email is unregistered -> create a PendingInvitation (requires authentication after registering)
-    const existingInvitation = await prisma.pendingInvitation.findUnique({
+    // Recipient email is unregistered -> create a PendingInvitation with secure token (requires authentication after registering)
+    const existingInvitation = await prisma.pendingInvitation.findFirst({
       where: {
-        documentId_email: {
-          documentId: auth.doc.id,
-          email: targetEmail,
-        },
+        documentId: auth.doc.id,
+        email: targetEmail,
+        status: 'PENDING',
       },
     });
 
@@ -885,6 +902,11 @@ router.post('/:id/share', async (req, res, next) => {
       });
     }
 
+    const rawToken = generateInvitationToken();
+    const tokenHash = hashInvitationToken(rawToken);
+    const expiresAt = new Date(Date.now() + env.INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
+    const inviteUrl = `${env.CLIENT_ORIGIN}/invite/${rawToken}`;
+
     const savedInvitation = await prisma.$transaction(async (tx) => {
       const inv = await tx.pendingInvitation.create({
         data: {
@@ -892,6 +914,21 @@ router.post('/:id/share', async (req, res, next) => {
           email: targetEmail,
           invitedById: req.user.id,
           permission,
+          status: 'PENDING',
+          tokenHash,
+          expiresAt,
+        },
+        select: {
+          id: true,
+          documentId: true,
+          email: true,
+          permission: true,
+          status: true,
+          expiresAt: true,
+          acceptedAt: true,
+          revokedAt: true,
+          createdAt: true,
+          updatedAt: true,
         },
       });
 
@@ -905,7 +942,8 @@ router.post('/:id/share', async (req, res, next) => {
           documentNameSnapshot: auth.doc.name,
           metadata: {
             invitedEmail: targetEmail,
-            status: 'PENDING_INVITATION',
+            invitationId: inv.id,
+            status: 'PENDING',
             permission,
           },
           idempotencyKey,
@@ -916,7 +954,21 @@ router.post('/:id/share', async (req, res, next) => {
       return inv;
     });
 
-    return res.status(201).json({ type: 'invitation', invitation: savedInvitation });
+    const emailStatus = await sendInvitationEmail({
+      toEmail: targetEmail,
+      inviterName: req.user.name,
+      inviterEmail: req.user.email,
+      documentName: auth.doc.name,
+      permission,
+      inviteUrl,
+    });
+
+    return res.status(201).json({
+      type: 'invitation',
+      invitation: savedInvitation,
+      inviteUrl,
+      emailStatus,
+    });
   } catch (err) {
     next(err);
   }
@@ -1088,12 +1140,27 @@ router.patch('/:id/invitations/:invitationId', async (req, res, next) => {
     });
 
     if (!existing) {
-      return res.status(404).json({ error: 'Pending invitation not found' });
+      return res.status(404).json({ error: 'Invitation not found' });
+    }
+    if (existing.status !== 'PENDING') {
+      return res.status(400).json({ error: `Cannot update an invitation with status ${existing.status}` });
     }
 
     const updated = await prisma.pendingInvitation.update({
       where: { id: existing.id },
       data: { permission },
+      select: {
+        id: true,
+        documentId: true,
+        email: true,
+        permission: true,
+        status: true,
+        expiresAt: true,
+        acceptedAt: true,
+        revokedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
 
     return res.json({ invitation: updated });
@@ -1123,11 +1190,22 @@ router.delete('/:id/invitations/:invitationId', async (req, res, next) => {
     });
 
     if (!existing) {
-      return res.status(404).json({ error: 'Pending invitation not found' });
+      return res.status(404).json({ error: 'Invitation not found' });
+    }
+    if (existing.status === 'REVOKED') {
+      return res.status(409).json({ error: 'Invitation is already revoked' });
+    }
+    if (existing.status === 'ACCEPTED') {
+      return res.status(400).json({
+        error: 'Invitation was already accepted; revoke the user from Active Access above instead.',
+      });
     }
 
     await prisma.$transaction(async (tx) => {
-      await tx.pendingInvitation.delete({ where: { id: existing.id } });
+      await tx.pendingInvitation.update({
+        where: { id: existing.id },
+        data: { status: 'REVOKED', revokedAt: new Date() },
+      });
       await recordAuditEvent(
         {
           actorId: req.user.id,
@@ -1138,6 +1216,7 @@ router.delete('/:id/invitations/:invitationId', async (req, res, next) => {
           documentNameSnapshot: auth.doc.name,
           metadata: {
             revokedInvitedEmail: existing.email,
+            invitationId: existing.id,
             previousPermission: existing.permission,
           },
         },

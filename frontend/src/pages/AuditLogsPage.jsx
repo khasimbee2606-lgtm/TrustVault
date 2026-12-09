@@ -55,7 +55,7 @@ export function AuditLogsPage() {
             <select
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              className="rounded-xl border border-[#E7E5E4] bg-white px-3.5 py-2 text-sm font-medium text-[#292524] focus:border-[#EAB308] focus:outline-none"
+              className="rounded-xl border border-[#FDE68A] bg-[#FFFDF2] px-3.5 py-2 text-sm font-medium text-[#292524] focus:border-[#EAB308] focus:outline-none"
             >
               {ACTION_FILTERS.map((f) => (
                 <option key={f.value} value={f.value}>
@@ -66,7 +66,7 @@ export function AuditLogsPage() {
             <button
               type="button"
               onClick={loadLogs}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E4] bg-white px-3.5 py-2 text-sm font-semibold text-[#292524] hover:bg-[#FEF9C3]/60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] bg-[#FFFDF2] px-3.5 py-2 text-sm font-bold text-[#292524] hover:bg-[#FEF08A] cursor-pointer"
             >
               <RefreshCw className="h-4 w-4 text-[#A16207]" />
               Verify Chain
@@ -79,7 +79,7 @@ export function AuditLogsPage() {
           <div
             className={`rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-card-enter ${
               verification.valid
-                ? 'bg-white border-[#EAB308]/45'
+                ? 'bg-[#FFFDF2] border-[#FDE68A]'
                 : 'bg-red-50 border-red-300'
             }`}
           >
@@ -87,7 +87,7 @@ export function AuditLogsPage() {
               <div
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
                   verification.valid
-                    ? 'bg-[#FEF9C3] text-[#A16207]'
+                    ? 'bg-[#FEF08A] text-[#A16207]'
                     : 'bg-red-100 text-[#DC2626]'
                 }`}
               >
@@ -129,16 +129,16 @@ export function AuditLogsPage() {
         )}
 
         {loading ? (
-          <div className="h-64 rounded-2xl bg-white border border-[#E7E5E4] animate-pulse" />
+          <div className="h-64 rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] animate-pulse" />
         ) : logs.length === 0 ? (
-          <div className="rounded-2xl bg-white border border-[#E7E5E4] p-12 text-center text-sm text-stone-500">
+          <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-12 text-center text-sm text-stone-600">
             No audit events recorded for the selected filter.
           </div>
         ) : (
-          <div className="rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-x-auto animate-page-enter">
+          <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-sm overflow-x-auto animate-page-enter">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E7E5E4] bg-[#FFFEF5] text-xs font-semibold uppercase text-stone-500">
+                <tr className="border-b border-[#FDE68A] bg-[#FEF9C3]/50 text-xs font-bold uppercase text-[#A16207]">
                   <th className="py-3.5 px-4">Seq</th>
                   <th className="py-3.5 px-4">Actor</th>
                   <th className="py-3.5 px-4">Action</th>
@@ -148,11 +148,11 @@ export function AuditLogsPage() {
                   <th className="py-3.5 px-4 text-right">Audit Verification</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E5E4] text-sm">
+              <tbody className="divide-y divide-[#FDE68A] text-sm">
                 {logs.map((log) => {
                   const verified = log.verificationStatus === 'VERIFIED';
                   return (
-                    <tr key={log.id} className="hover:bg-[#FEF9C3]/20">
+                    <tr key={log.id} className="hover:bg-[#FEF08A]/35 transition-colors">
                       <td className="py-3.5 px-4 font-mono text-xs text-stone-500">
                         #{log.sequence}
                       </td>

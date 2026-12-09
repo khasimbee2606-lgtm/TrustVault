@@ -94,9 +94,9 @@ export function DashboardPage() {
     <AppLayout onQuickUpload={() => setUploadOpen(true)}>
       <div className="space-y-6">
         {/* Welcome Banner */}
-        <div className="rounded-2xl bg-white border border-[#E7E5E4] p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-card-enter">
+        <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-card-enter">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF9C3] border border-[#EAB308]/40 px-3 py-1 text-xs font-semibold text-[#A16207] mb-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF08A] border border-[#EAB308]/40 px-3 py-1 text-xs font-bold text-[#A16207] mb-2">
               <ShieldCheck className="h-3.5 w-3.5" />
               Vault Active
             </div>
@@ -126,7 +126,7 @@ export function DashboardPage() {
         {loading ? (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="h-36 rounded-2xl bg-white border border-[#E7E5E4] animate-pulse p-6" />
+              <div key={n} className="h-36 rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] animate-pulse p-6" />
             ))}
           </div>
         ) : (
@@ -134,41 +134,41 @@ export function DashboardPage() {
             {/* Overview Cards */}
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {/* Storage Overview */}
-              <div className="rounded-2xl bg-white border border-[#E7E5E4] p-6 shadow-sm card-hover-lift animate-card-enter">
+              <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-sm card-hover-lift animate-card-enter">
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#A16207]">
                     Storage Overview
                   </span>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#A16207]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF08A] text-[#A16207]">
                     <HardDrive className="h-4 w-4" />
                   </div>
                 </div>
                 <p className="text-2xl font-bold text-[#292524]">
                   {formatBytes(summary?.storageUsed || 0)}
-                  <span className="text-sm font-normal text-stone-500">
+                  <span className="text-sm font-normal text-stone-600">
                     {' '}
                     / {formatBytes(summary?.storageQuota || 0)}
                   </span>
                 </p>
-                <div className="mt-3 h-2 w-full rounded-full bg-[#FFFEF5] overflow-hidden border border-[#E7E5E4]">
+                <div className="mt-3 h-2 w-full rounded-full bg-[#FFF8D6] overflow-hidden border border-[#FDE68A]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#EAB308] to-[#A16207] transition-all"
+                    className="h-full rounded-full bg-gradient-to-r from-[#FACC15] to-[#A16207] transition-all"
                     style={{ width: `${Math.max(storagePercent, summary?.storageUsed > 0 ? 3 : 0)}%` }}
                   />
                 </div>
-                <p className="text-xs text-stone-500 mt-2">{storagePercent}% of private vault quota used</p>
+                <p className="text-xs text-stone-600 mt-2">{storagePercent}% of private vault quota used</p>
               </div>
 
               {/* Total Documents */}
               <div
-                className="rounded-2xl bg-white border border-[#E7E5E4] p-6 shadow-sm flex flex-col justify-between card-hover-lift animate-card-enter"
+                className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-sm flex flex-col justify-between card-hover-lift animate-card-enter"
                 style={{ animationDelay: '60ms' }}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#A16207]">
                     Total Files
                   </span>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#A16207]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF08A] text-[#A16207]">
                     <FileText className="h-4 w-4" />
                   </div>
                 </div>
@@ -176,13 +176,13 @@ export function DashboardPage() {
                   <p className="text-3xl font-bold text-[#292524]">
                     <AnimatedCounter value={summary?.totalDocuments ?? 0} />
                   </p>
-                  <p className="text-xs text-stone-500 mt-1">
+                  <p className="text-xs text-stone-600 mt-1">
                     {summary?.trashedDocuments ?? 0} in Trash
                   </p>
                 </div>
                 <Link
                   to="/drive"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#A16207] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#A16207] hover:underline"
                 >
                   Open My Drive <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
@@ -190,14 +190,14 @@ export function DashboardPage() {
 
               {/* Shared Documents */}
               <div
-                className="rounded-2xl bg-white border border-[#E7E5E4] p-6 shadow-sm flex flex-col justify-between card-hover-lift animate-card-enter"
+                className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-sm flex flex-col justify-between card-hover-lift animate-card-enter"
                 style={{ animationDelay: '120ms' }}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#A16207]">
                     Shared Files
                   </span>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#A16207]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF08A] text-[#A16207]">
                     <Users className="h-4 w-4" />
                   </div>
                 </div>
@@ -206,19 +206,19 @@ export function DashboardPage() {
                     <p className="text-3xl font-bold text-[#292524]">
                       <AnimatedCounter value={summary?.sharedWithMeCount ?? 0} />
                     </p>
-                    <p className="text-xs text-stone-500">Shared with me</p>
+                    <p className="text-xs text-stone-600">Shared with me</p>
                   </div>
-                  <div className="h-8 w-px bg-[#E7E5E4]" />
+                  <div className="h-8 w-px bg-[#FDE68A]" />
                   <div>
                     <p className="text-3xl font-bold text-[#A16207]">
                       <AnimatedCounter value={summary?.sharedByMeCount ?? 0} />
                     </p>
-                    <p className="text-xs text-stone-500">Shared by me</p>
+                    <p className="text-xs text-stone-600">Shared by me</p>
                   </div>
                 </div>
                 <Link
                   to="/shared"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#A16207] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#A16207] hover:underline"
                 >
                   View Shared Files <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
@@ -228,10 +228,10 @@ export function DashboardPage() {
             {/* Recently Uploaded & Recent Activity */}
             <div className="grid lg:grid-cols-12 gap-6">
               {/* Recently Uploaded Files */}
-              <div className="lg:col-span-7 rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-hidden animate-card-enter">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4]">
+              <div className="lg:col-span-7 rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-sm overflow-hidden animate-card-enter">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-[#FDE68A] bg-[#FEF9C3]/40">
                   <h2 className="text-base font-bold text-[#292524]">Recently Uploaded Files</h2>
-                  <Link to="/drive" className="text-xs font-semibold text-[#A16207] hover:underline">
+                  <Link to="/drive" className="text-xs font-bold text-[#A16207] hover:underline">
                     View all
                   </Link>
                 </div>
@@ -242,17 +242,17 @@ export function DashboardPage() {
                     <button
                       type="button"
                       onClick={() => setUploadOpen(true)}
-                      className="mt-3 text-xs font-semibold text-[#A16207] hover:underline cursor-pointer"
+                      className="mt-3 text-xs font-bold text-[#A16207] hover:underline cursor-pointer"
                     >
                       Upload your first file
                     </button>
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E7E5E4]">
+                  <div className="divide-y divide-[#FDE68A]">
                     {summary.recentFiles.map((doc) => (
                       <div
                         key={doc.id}
-                        className="flex items-center justify-between gap-3 px-6 py-3.5 hover:bg-[#FEF9C3]/25 transition-colors"
+                        className="flex items-center justify-between gap-3 px-6 py-3.5 hover:bg-[#FEF08A]/45 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <MediaThumbnail doc={doc} compact onClick={() => setPreviewDoc(doc)} />
@@ -260,7 +260,7 @@ export function DashboardPage() {
                             <p className="text-sm font-semibold text-[#292524] truncate">
                               {doc.name}
                             </p>
-                            <p className="text-xs text-stone-500">
+                            <p className="text-xs text-stone-600">
                               {formatBytes(doc.size)} • {formatDateTime(doc.createdAt)}
                             </p>
                           </div>
@@ -271,7 +271,7 @@ export function DashboardPage() {
                             type="button"
                             onClick={() => setPreviewDoc(doc)}
                             title="Preview"
-                            className="rounded-lg p-2 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] transition-colors cursor-pointer"
+                            className="rounded-lg p-2 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] transition-colors cursor-pointer"
                           >
                             <Eye className="h-4 w-4" />
                           </button>
@@ -279,7 +279,7 @@ export function DashboardPage() {
                             type="button"
                             onClick={() => handleDownload(doc)}
                             title="Download"
-                            className="rounded-lg p-2 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] transition-colors cursor-pointer"
+                            className="rounded-lg p-2 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] transition-colors cursor-pointer"
                           >
                             <Download className="h-4 w-4" />
                           </button>
@@ -287,7 +287,7 @@ export function DashboardPage() {
                             type="button"
                             onClick={() => setShareDoc(doc)}
                             title="Share"
-                            className="rounded-lg p-2 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] transition-colors cursor-pointer"
+                            className="rounded-lg p-2 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] transition-colors cursor-pointer"
                           >
                             <Share2 className="h-4 w-4" />
                           </button>
@@ -299,15 +299,15 @@ export function DashboardPage() {
               </div>
 
               {/* Recent Activity */}
-              <div className="lg:col-span-5 rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-hidden animate-card-enter">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4]">
+              <div className="lg:col-span-5 rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-sm overflow-hidden animate-card-enter">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-[#FDE68A] bg-[#FEF9C3]/40">
                   <div className="flex items-center gap-2">
                     <Activity className="h-4 w-4 text-[#A16207]" />
                     <h2 className="text-base font-bold text-[#292524]">Recent Activity</h2>
                   </div>
                   <Link
                     to="/audit-logs"
-                    className="text-xs font-semibold text-[#A16207] hover:underline"
+                    className="text-xs font-bold text-[#A16207] hover:underline"
                   >
                     Audit Logs
                   </Link>
@@ -318,14 +318,14 @@ export function DashboardPage() {
                     No activity recorded yet.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E7E5E4]">
+                  <div className="divide-y divide-[#FDE68A]">
                     {summary.recentActivity.map((log) => (
-                      <div key={log.id} className="px-6 py-3.5">
+                      <div key={log.id} className="px-6 py-3.5 hover:bg-[#FEF08A]/25 transition-colors">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#292524] bg-[#FEF9C3] border border-[#EAB308]/35 px-2 py-0.5 rounded-md">
+                          <span className="text-xs font-bold text-[#292524] bg-[#FEF08A] border border-[#EAB308]/35 px-2 py-0.5 rounded-md">
                             {formatActionLabel(log.action)}
                           </span>
-                          <span className="text-[11px] text-stone-400">
+                          <span className="text-[11px] text-stone-500">
                             {formatDateTime(log.createdAt)}
                           </span>
                         </div>

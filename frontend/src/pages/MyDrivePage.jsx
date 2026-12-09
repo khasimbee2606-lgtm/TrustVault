@@ -143,15 +143,15 @@ export function MyDrivePage({ mode = 'drive' }) {
         </div>
 
         {/* Toolbar */}
-        <div className="rounded-2xl bg-white border border-[#E7E5E4] p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-stone-400" />
+            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#A16207]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search files by name..."
-              className="w-full rounded-xl border border-[#E7E5E4] bg-[#FFFEF5] pl-10 pr-4 py-2 text-sm text-[#292524] focus:border-[#EAB308] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
+              className="w-full rounded-xl border border-[#FDE68A] bg-white pl-10 pr-4 py-2 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF08A]"
             />
           </div>
 
@@ -159,7 +159,7 @@ export function MyDrivePage({ mode = 'drive' }) {
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="rounded-xl border border-[#E7E5E4] bg-white px-3 py-2 text-xs sm:text-sm font-medium text-[#292524] focus:border-[#EAB308] focus:outline-none"
+              className="rounded-xl border border-[#FDE68A] bg-white px-3 py-2 text-xs sm:text-sm font-medium text-[#292524] focus:border-[#EAB308] focus:outline-none"
             >
               <option value="date">Sort by Date</option>
               <option value="name">Sort by Name</option>
@@ -169,18 +169,18 @@ export function MyDrivePage({ mode = 'drive' }) {
             <button
               type="button"
               onClick={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E4] bg-white px-3 py-2 text-xs sm:text-sm font-medium text-[#292524] hover:bg-[#FEF9C3]/40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#FDE68A] bg-white px-3 py-2 text-xs sm:text-sm font-medium text-[#292524] hover:bg-[#FEF08A] cursor-pointer"
             >
               <ArrowUpDown className="h-4 w-4 text-[#A16207]" />
               {order === 'asc' ? 'Asc' : 'Desc'}
             </button>
 
-            <div className="inline-flex rounded-xl border border-[#E7E5E4] bg-[#FFFEF5] p-1">
+            <div className="inline-flex rounded-xl border border-[#FDE68A] bg-[#FFF8D6] p-1">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
                 className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
-                  viewMode === 'grid' ? 'bg-[#FEF9C3] text-[#A16207] shadow-sm' : 'text-stone-500'
+                  viewMode === 'grid' ? 'bg-[#FEF08A] text-[#292524] shadow-sm' : 'text-stone-600'
                 }`}
                 aria-label="Grid view"
               >
@@ -190,7 +190,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                 type="button"
                 onClick={() => setViewMode('list')}
                 className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
-                  viewMode === 'list' ? 'bg-[#FEF9C3] text-[#A16207] shadow-sm' : 'text-stone-500'
+                  viewMode === 'list' ? 'bg-[#FEF08A] text-[#292524] shadow-sm' : 'text-stone-600'
                 }`}
                 aria-label="List view"
               >
@@ -210,16 +210,16 @@ export function MyDrivePage({ mode = 'drive' }) {
         {loading ? (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div key={n} className="h-40 rounded-2xl bg-white border border-[#E7E5E4] animate-pulse" />
+              <div key={n} className="h-40 rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] animate-pulse" />
             ))}
           </div>
         ) : documents.length === 0 ? (
-          <div className="rounded-2xl bg-white border border-[#E7E5E4] p-12 text-center shadow-sm">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF9C3] text-[#A16207] mb-3">
+          <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-12 text-center shadow-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF08A] text-[#A16207] mb-3">
               <FolderOpen className="h-6 w-6" />
             </div>
             <h3 className="font-bold text-[#292524]">No files found</h3>
-            <p className="text-sm text-stone-500 mt-1">
+            <p className="text-sm text-stone-600 mt-1">
               {search
                 ? 'Try clearing your search filter.'
                 : 'Upload a document, image, or video to store it safely in your vault.'}
@@ -233,7 +233,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                 <div
                   key={doc.id}
                   style={{ animationDelay: `${Math.min(idx * 35, 240)}ms` }}
-                  className="group rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-sm card-hover-lift hover:border-[#EAB308]/60 flex flex-col justify-between animate-card-enter"
+                  className="group rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-5 shadow-sm card-hover-lift hover:border-[#EAB308] flex flex-col justify-between animate-card-enter"
                 >
                   <div>
                     {hasThumb && (
@@ -244,7 +244,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                       {!hasThumb ? (
                         <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />
                       ) : (
-                        <span className="inline-flex items-center rounded-md bg-[#FEF9C3] border border-[#EAB308]/35 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A16207]">
+                        <span className="inline-flex items-center rounded-md bg-[#FEF08A] border border-[#EAB308]/35 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A16207]">
                           {isVideoFile(doc) ? 'Video' : 'Image'}
                         </span>
                       )}
@@ -252,7 +252,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                         type="button"
                         onClick={() => handleToggleStar(doc)}
                         title={doc.isStarred ? 'Remove star' : 'Star file'}
-                        className="rounded-lg p-1.5 text-stone-400 hover:bg-[#FEF9C3]/50 cursor-pointer"
+                        className="rounded-lg p-1.5 text-stone-400 hover:bg-[#FEF08A] cursor-pointer"
                       >
                         <Star
                           className={`h-4 w-4 transition-transform active:scale-125 ${
@@ -269,23 +269,23 @@ export function MyDrivePage({ mode = 'drive' }) {
                     >
                       {doc.name}
                     </h3>
-                    <div className="mt-1 flex items-center justify-between text-xs text-stone-500">
+                    <div className="mt-1 flex items-center justify-between text-xs text-stone-600">
                       <span>{formatBytes(doc.size)}</span>
                       <span>{formatShortDate(doc.createdAt)}</span>
                     </div>
                     {doc.sharedCount > 0 && (
-                      <span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-[#FEF9C3] border border-[#EAB308]/35 px-2.5 py-0.5 text-[11px] font-semibold text-[#A16207]">
+                      <span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-[#FEF08A] border border-[#EAB308]/35 px-2.5 py-0.5 text-[11px] font-bold text-[#A16207]">
                         Shared with {doc.sharedCount}
                       </span>
                     )}
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-[#E7E5E4] flex items-center justify-between gap-1">
+                  <div className="mt-4 pt-3 border-t border-[#FDE68A] flex items-center justify-between gap-1">
                     <button
                       type="button"
                       onClick={() => setPreviewDoc(doc)}
                       title="Preview"
-                      className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                      className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                     >
                       <Eye className="h-4 w-4" />
                     </button>
@@ -293,7 +293,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                       type="button"
                       onClick={() => handleDownload(doc)}
                       title="Download"
-                      className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                      className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                     >
                       <Download className="h-4 w-4" />
                     </button>
@@ -301,7 +301,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                       type="button"
                       onClick={() => setShareDoc(doc)}
                       title="Share & Permissions"
-                      className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                      className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                     >
                       <Share2 className="h-4 w-4" />
                     </button>
@@ -312,7 +312,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                         setRenameValue(doc.name);
                       }}
                       title="Rename"
-                      className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                      className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -320,7 +320,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                       type="button"
                       onClick={() => setDetailsDoc(doc)}
                       title="File Details"
-                      className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                      className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                     >
                       <Info className="h-4 w-4" />
                     </button>
@@ -328,7 +328,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                       type="button"
                       onClick={() => handleDelete(doc)}
                       title="Move to Trash"
-                      className="rounded-lg p-1.5 text-stone-500 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+                      className="rounded-lg p-1.5 text-stone-600 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -338,10 +338,10 @@ export function MyDrivePage({ mode = 'drive' }) {
             })}
           </div>
         ) : (
-          <div className="rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-x-auto animate-page-enter">
+          <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-sm overflow-x-auto animate-page-enter">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E7E5E4] bg-[#FFFEF5] text-xs font-semibold uppercase text-stone-500">
+                <tr className="border-b border-[#FDE68A] bg-[#FEF9C3]/50 text-xs font-bold uppercase text-[#A16207]">
                   <th className="py-3 px-4">File</th>
                   <th className="py-3 px-4">Size</th>
                   <th className="py-3 px-4">Uploaded</th>
@@ -349,9 +349,9 @@ export function MyDrivePage({ mode = 'drive' }) {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E5E4] text-sm">
+              <tbody className="divide-y divide-[#FDE68A] text-sm">
                 {documents.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-[#FEF9C3]/20">
+                  <tr key={doc.id} className="hover:bg-[#FEF08A]/35 transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3 min-w-0">
                         <MediaThumbnail doc={doc} compact onClick={() => setPreviewDoc(doc)} />
@@ -368,11 +368,11 @@ export function MyDrivePage({ mode = 'drive' }) {
                     <td className="py-3 px-4 text-stone-600 whitespace-nowrap">{formatShortDate(doc.createdAt)}</td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       {doc.sharedCount > 0 ? (
-                        <span className="rounded-full bg-[#FEF9C3] border border-[#EAB308]/35 px-2.5 py-0.5 text-xs font-semibold text-[#A16207]">
+                        <span className="rounded-full bg-[#FEF08A] border border-[#EAB308]/35 px-2.5 py-0.5 text-xs font-bold text-[#A16207]">
                           Shared ({doc.sharedCount})
                         </span>
                       ) : (
-                        <span className="text-xs text-stone-400">Private</span>
+                        <span className="text-xs text-stone-500">Private</span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -380,7 +380,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                         <button
                           type="button"
                           onClick={() => handleToggleStar(doc)}
-                          className="rounded-lg p-1.5 hover:bg-[#FEF9C3]/50 cursor-pointer"
+                          className="rounded-lg p-1.5 hover:bg-[#FEF08A] cursor-pointer"
                           title="Star"
                         >
                           <Star
@@ -392,7 +392,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                         <button
                           type="button"
                           onClick={() => setPreviewDoc(doc)}
-                          className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                           title="Preview"
                         >
                           <Eye className="h-4 w-4" />
@@ -400,7 +400,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                         <button
                           type="button"
                           onClick={() => handleDownload(doc)}
-                          className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                           title="Download"
                         >
                           <Download className="h-4 w-4" />
@@ -408,7 +408,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                         <button
                           type="button"
                           onClick={() => setShareDoc(doc)}
-                          className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                           title="Share"
                         >
                           <Share2 className="h-4 w-4" />
@@ -419,7 +419,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                             setRenamingDoc(doc);
                             setRenameValue(doc.name);
                           }}
-                          className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                           title="Rename"
                         >
                           <Pencil className="h-4 w-4" />
@@ -427,7 +427,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                         <button
                           type="button"
                           onClick={() => setDetailsDoc(doc)}
-                          className="rounded-lg p-1.5 text-stone-500 hover:bg-[#FEF9C3] hover:text-[#A16207] cursor-pointer"
+                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
                           title="Details"
                         >
                           <Info className="h-4 w-4" />
@@ -435,7 +435,7 @@ export function MyDrivePage({ mode = 'drive' }) {
                         <button
                           type="button"
                           onClick={() => handleDelete(doc)}
-                          className="rounded-lg p-1.5 text-stone-500 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+                          className="rounded-lg p-1.5 text-stone-600 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
                           title="Move to Trash"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -455,7 +455,7 @@ export function MyDrivePage({ mode = 'drive' }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
           <form
             onSubmit={handleRenameSubmit}
-            className="w-full max-w-md rounded-2xl bg-white border border-[#E7E5E4] p-6 shadow-xl space-y-4 animate-modal-enter"
+            className="w-full max-w-md rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-xl space-y-4 animate-modal-enter"
           >
             <h2 className="text-lg font-bold text-[#292524]">Rename File</h2>
             <input
@@ -463,13 +463,13 @@ export function MyDrivePage({ mode = 'drive' }) {
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
               autoFocus
-              className="w-full rounded-xl border border-[#E7E5E4] px-3.5 py-2.5 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF9C3]"
+              className="w-full rounded-xl border border-[#FDE68A] bg-white px-3.5 py-2.5 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF08A]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setRenamingDoc(null)}
-                className="rounded-xl border border-[#E7E5E4] px-4 py-2 text-sm font-medium text-stone-600 hover:bg-[#FFFEF5]"
+                className="rounded-xl border border-[#FDE68A] bg-[#FFF8D6] px-4 py-2 text-sm font-semibold text-[#292524] hover:bg-[#FEF08A]"
               >
                 Cancel
               </button>

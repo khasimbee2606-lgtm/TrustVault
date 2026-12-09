@@ -102,7 +102,7 @@ export function SettingsPage() {
         </div>
 
         {/* Profile Overview Card with Avatar */}
-        <div className="rounded-2xl bg-white border border-[#E7E5E4] p-6 sm:p-7 shadow-sm card-hover-lift animate-card-enter flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 sm:p-7 shadow-sm card-hover-lift animate-card-enter flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-center gap-4 min-w-0">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#EAB308] to-[#A16207] text-2xl font-extrabold text-white shadow-sm ring-4 ring-[#FEF9C3]">
               {user?.name?.charAt(0)?.toUpperCase() || 'U'}
@@ -123,7 +123,7 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="sm:w-64 rounded-xl bg-[#FFFEF5] border border-[#E7E5E4] p-4 shrink-0">
+          <div className="sm:w-64 rounded-xl bg-[#FFF8D6] border border-[#FDE68A] p-4 shrink-0">
             <div className="flex items-center justify-between text-xs font-semibold text-stone-600 mb-1.5">
               <span className="inline-flex items-center gap-1">
                 <HardDrive className="h-3.5 w-3.5 text-[#A16207]" />
@@ -131,7 +131,7 @@ export function SettingsPage() {
               </span>
               <span>{storagePercent}%</span>
             </div>
-            <div className="h-2 w-full rounded-full bg-white border border-[#E7E5E4] overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-white border border-[#FDE68A] overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#EAB308] to-[#A16207] transition-all duration-300"
                 style={{ width: `${Math.max(storagePercent, user?.storageUsed > 0 ? 4 : 0)}%` }}
@@ -148,7 +148,7 @@ export function SettingsPage() {
           {/* Edit Profile */}
           <form
             onSubmit={handleProfileSave}
-            className="rounded-2xl bg-white border border-[#E7E5E4] p-6 shadow-sm space-y-4 animate-card-enter"
+            className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-sm space-y-4 animate-card-enter"
           >
             <div className="flex items-center gap-2 text-[#292524] font-bold">
               <User className="h-4 w-4 text-[#A16207]" />
@@ -203,7 +203,7 @@ export function SettingsPage() {
           {/* Change Password */}
           <form
             onSubmit={handlePasswordChange}
-            className="rounded-2xl bg-white border border-[#E7E5E4] p-6 shadow-sm space-y-4 animate-card-enter"
+            className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-sm space-y-4 animate-card-enter"
             style={{ animationDelay: '60ms' }}
           >
             <div className="flex items-center gap-2 text-[#292524] font-bold">
@@ -270,8 +270,8 @@ export function SettingsPage() {
         </div>
 
         {/* Active Sessions */}
-        <div className="rounded-2xl bg-white border border-[#E7E5E4] shadow-sm overflow-hidden animate-card-enter">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 border-b border-[#E7E5E4]">
+        <div className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-sm overflow-hidden animate-card-enter">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 border-b border-[#FDE68A] bg-[#FEF9C3]/40">
             <div className="flex items-center gap-2 font-bold text-[#292524]">
               <Monitor className="h-4 w-4 text-[#A16207]" />
               <h2>Active Sessions ({sessions.length})</h2>
@@ -287,7 +287,7 @@ export function SettingsPage() {
             )}
           </div>
 
-          <div className="divide-y divide-[#E7E5E4]">
+          <div className="divide-y divide-[#FDE68A]">
             {sessions.map((s) => (
               <div key={s.id} className="flex items-center justify-between gap-4 px-6 py-3.5 text-sm">
                 <div className="min-w-0">

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   KeyRound,
   User,
@@ -10,14 +11,17 @@ import {
   EyeOff,
   Calendar,
   HardDrive,
+  Compass,
 } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
+import { getOnboardingStorageKey } from '../components/OnboardingTour';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatBytes, formatDateTime, formatShortDate } from '../utils/format';
 
 export function SettingsPage() {
   const { user, refreshUser } = useAuth();
+  const navigate = useNavigate();
   const [name, setName] = useState(user?.name || '');
   const [profileMsg, setProfileMsg] = useState('');
   const [profileErr, setProfileErr] = useState('');
@@ -95,10 +99,27 @@ export function SettingsPage() {
     <AppLayout>
       <div className="space-y-6 max-w-4xl">
         <div>
-          <h1 className="text-2xl font-bold text-[#292524]">Profile &amp; Account Settings</h1>
-          <p className="text-sm text-stone-600 mt-0.5">
-            Manage your personal details, password, and active login sessions.
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-[#292524]">Profile &amp; Account Settings</h1>
+              <p className="text-sm text-stone-600 mt-0.5">
+                Manage your personal details, password, and active login sessions.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (user?.id) {
+                  localStorage.removeItem(getOnboardingStorageKey(user.id));
+                }
+                navigate('/dashboard?tour=1');
+              }}
+              className="btn-yellow inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm shrink-0 cursor-pointer"
+            >
+              <Compass className="h-4 w-4" />
+              Take a Tour
+            </button>
+          </div>
         </div>
 
         {/* Profile Overview Card with Avatar */}

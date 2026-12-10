@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   UploadCloud,
   HardDrive,
@@ -17,6 +17,7 @@ import { UploadModal } from '../components/UploadModal';
 import { ShareModal } from '../components/ShareModal';
 import { PreviewModal } from '../components/PreviewModal';
 import { MediaThumbnail } from '../components/MediaThumbnail';
+import { OnboardingTour } from '../components/OnboardingTour';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatBytes, formatDateTime, formatActionLabel } from '../utils/format';
@@ -53,6 +54,8 @@ function AnimatedCounter({ value }) {
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const forceTour = searchParams.get('tour') === '1';
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -109,6 +112,7 @@ export function DashboardPage() {
           </div>
           <button
             type="button"
+            data-tour="quick-upload"
             onClick={() => setUploadOpen(true)}
             className="btn-yellow inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm shrink-0 cursor-pointer"
           >
@@ -190,6 +194,7 @@ export function DashboardPage() {
 
               {/* Shared Documents */}
               <div
+                data-tour="share-info"
                 className="rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-sm flex flex-col justify-between card-hover-lift animate-card-enter"
                 style={{ animationDelay: '120ms' }}
               >
@@ -358,6 +363,16 @@ export function DashboardPage() {
         document={previewDoc}
         onClose={() => setPreviewDoc(null)}
         onDownload={handleDownload}
+      />
+      <OnboardingTour
+        userId={user?.id}
+        forceOpen={forceTour}
+        onFinished={() => {
+          if (forceTour) {
+            searchParams.delete('tour');
+            setSearchParams(searchParams, { replace: true });
+          }
+        }}
       />
     </AppLayout>
   );

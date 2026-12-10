@@ -1,39 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import {
-  FolderLock,
-  MailCheck,
-  Eye,
-  ShieldOff,
-  ArrowRight,
-  CheckCircle2,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, PlayCircle } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { VantaWavesBackground } from '../components/VantaWavesBackground';
+import { FeatureWalkthrough } from '../components/FeatureWalkthrough';
 
 export function LandingPage() {
-  const features = [
-    {
-      icon: FolderLock,
-      title: 'Private Cloud Storage',
-      desc: 'Keep your documents, photos, and videos organized in a private drive built around your account.',
-    },
-    {
-      icon: MailCheck,
-      title: 'Simple Email Sharing',
-      desc: 'Share files with colleagues or invite new collaborators directly using their email address.',
-    },
-    {
-      icon: Eye,
-      title: 'View or Download Control',
-      desc: 'Decide whether recipients can preview files online or download copies to their own devices.',
-    },
-    {
-      icon: ShieldOff,
-      title: 'Instant Access Removal',
-      desc: 'Change your mind anytime. Remove a collaborator in one click and access stops immediately.',
-    },
-  ];
-
   const highlights = [
     'Store PDFs, Office documents, images, and videos in one organized workspace',
     'See everyone who has access to each file at a glance',
@@ -47,35 +19,36 @@ export function LandingPage() {
       <header className="sticky top-0 z-30 bg-[#FFFDF2]/95 backdrop-blur border-b border-[#FDE68A]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link to="/">
-            <Logo />
+            <Logo size="sm" />
           </Link>
           <div className="flex items-center gap-3">
+            <a
+              href="#how-it-works"
+              className="hidden sm:inline-flex rounded-xl px-3.5 py-2 text-sm font-semibold text-[#A16207] hover:bg-[#FEF08A] transition-colors"
+            >
+              How It Works
+            </a>
             <Link
               to="/login"
               className="rounded-xl px-4 py-2 text-sm font-semibold text-[#292524] hover:bg-[#FEF08A] transition-colors"
             >
               Login
             </Link>
-            <Link
-              to="/register"
-              className="btn-yellow rounded-xl px-4 py-2 text-sm"
-            >
+            <Link to="/register" className="btn-yellow rounded-xl px-4 py-2 text-sm">
               Get Started
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="bg-gradient-to-b from-[#FFF8D6] to-[#FFF4B8] border-b border-[#FDE68A]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
-          <div className="grid lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-7 space-y-6 animate-page-enter">
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#FEF08A] border border-[#EAB308]/50 px-3.5 py-1.5 text-xs font-bold text-[#A16207]">
-                ✨ Simple, Private Cloud File Sharing
-              </div>
+      {/* Animated Vanta Waves Hero Section */}
+      <VantaWavesBackground className="border-b border-[#FDE68A]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24">
+          <div className="grid lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-7 rounded-3xl bg-[#FFFDF2]/92 backdrop-blur-sm border border-[#FDE68A] p-7 sm:p-10 shadow-xl space-y-6 animate-page-enter">
+              <Logo size="lg" />
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#292524] leading-[1.1]">
+              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#292524] leading-[1.1]">
                 Your Files. Your Control.
               </h1>
 
@@ -83,7 +56,7 @@ export function LandingPage() {
                 Store your important documents, images, and videos in one warm, organized cloud drive. Share safely by email, choose who can view or download, and remove access whenever you need.
               </p>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+              <div className="flex flex-wrap items-center gap-3.5 pt-1">
                 <Link
                   to="/register"
                   className="btn-yellow inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm shadow-sm"
@@ -93,15 +66,22 @@ export function LandingPage() {
                 </Link>
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFDF2] px-6 py-3.5 text-sm font-bold text-[#292524] hover:bg-[#FEF08A] transition-colors"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFF8D6] px-6 py-3.5 text-sm font-bold text-[#292524] hover:bg-[#FEF08A] transition-colors"
                 >
                   Login
                 </Link>
+                <a
+                  href="#how-it-works"
+                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-bold text-[#A16207] hover:bg-[#FEF08A]/70 transition-colors"
+                >
+                  <PlayCircle className="h-4 w-4" />
+                  Explore Features
+                </a>
               </div>
             </div>
 
             <div className="lg:col-span-5 animate-card-enter">
-              <div className="rounded-2xl bg-[#FFFDF2] p-6 sm:p-8 border border-[#FDE68A] shadow-lg space-y-4">
+              <div className="rounded-3xl bg-[#FFFDF2]/92 backdrop-blur-sm p-6 sm:p-8 border border-[#FDE68A] shadow-xl space-y-4">
                 <div className="flex items-center justify-between border-b border-[#FDE68A] pb-4">
                   <span className="font-bold text-sm text-[#292524]">
                     Why People Choose TrustVault
@@ -126,43 +106,15 @@ export function LandingPage() {
             </div>
           </div>
         </div>
-      </section>
+      </VantaWavesBackground>
 
-      {/* Feature Highlights */}
-      <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          <h2 className="text-3xl font-bold text-[#292524]">
-            Everything you need to share with confidence
-          </h2>
-          <p className="text-stone-700 mt-3 text-sm sm:text-base">
-            Clean file organization combined with clear sharing controls for everyday work.
-          </p>
-        </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {features.map((feat, idx) => {
-            const Icon = feat.icon;
-            return (
-              <div
-                key={feat.title}
-                style={{ animationDelay: `${idx * 60}ms` }}
-                className="rounded-2xl bg-[#FFFDF2] p-6 border border-[#FDE68A] shadow-sm card-hover-lift hover:bg-[#FEF9C3]/70 animate-card-enter"
-              >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FEF08A] text-[#A16207] mb-4">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h3 className="font-bold text-[#292524] text-base">{feat.title}</h3>
-                <p className="text-sm text-stone-600 mt-2 leading-relaxed">{feat.desc}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {/* Interactive Feature Walkthrough */}
+      <FeatureWalkthrough />
 
       {/* Footer */}
       <footer className="mt-auto bg-[#FACC15] border-t border-[#A16207]/25 text-[#292524] py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <Logo />
+          <Logo size="sm" />
           <p className="text-xs font-semibold text-[#292524]/85">
             © {new Date().getFullYear()} TrustVault. Your Files. Your Control.
           </p>

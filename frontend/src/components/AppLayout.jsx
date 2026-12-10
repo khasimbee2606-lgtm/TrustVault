@@ -20,14 +20,14 @@ import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
 
 const navItems = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/drive', label: 'My Drive', icon: FolderOpen },
-  { to: '/shared', label: 'Shared With Me', icon: Users },
-  { to: '/recent', label: 'Recent Files', icon: Clock },
-  { to: '/starred', label: 'Starred', icon: Star },
-  { to: '/trash', label: 'Trash', icon: Trash2 },
-  { to: '/audit-logs', label: 'Security & Audit Logs', icon: ShieldCheck },
-  { to: '/settings', label: 'Profile & Settings', icon: UserCircle2 },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, tour: 'nav-dashboard' },
+  { to: '/drive', label: 'My Drive', icon: FolderOpen, tour: 'nav-drive' },
+  { to: '/shared', label: 'Shared With Me', icon: Users, tour: 'nav-shared' },
+  { to: '/recent', label: 'Recent Files', icon: Clock, tour: 'nav-recent' },
+  { to: '/starred', label: 'Starred', icon: Star, tour: 'nav-starred' },
+  { to: '/trash', label: 'Trash', icon: Trash2, tour: 'nav-trash' },
+  { to: '/audit-logs', label: 'Security & Audit Logs', icon: ShieldCheck, tour: 'nav-audit-logs' },
+  { to: '/settings', label: 'Profile & Settings', icon: UserCircle2, tour: 'nav-settings' },
 ];
 
 export function AppLayout({ children, onQuickUpload }) {
@@ -108,6 +108,7 @@ export function AppLayout({ children, onQuickUpload }) {
             <NavLink
               key={item.to}
               to={item.to}
+              data-tour={item.tour}
               title={isCollapsed ? item.label : undefined}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>

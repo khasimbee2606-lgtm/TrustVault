@@ -9,6 +9,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { Scene } from '../components/KageScene';
 
 export function LandingPage() {
   const features = [
@@ -65,6 +66,11 @@ export function LandingPage() {
           </div>
         </div>
       </header>
+
+      {/* Interactive Kage Three.js Scene */}
+      <section aria-label="Interactive 3D Temple Experience" className="w-full border-b border-[#FDE68A]">
+        <Scene />
+      </section>
 
       {/* Hero Section */}
       <section className="bg-gradient-to-b from-[#FFF8D6] to-[#FFF4B8] border-b border-[#FDE68A]">

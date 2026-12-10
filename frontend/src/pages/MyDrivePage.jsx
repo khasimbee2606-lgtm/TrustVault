@@ -21,6 +21,7 @@ import { PreviewModal } from '../components/PreviewModal';
 import { FileDetailsModal } from '../components/FileDetailsModal';
 import { FileTypeIcon } from '../components/FileIcon';
 import { MediaThumbnail, isImageFile, isVideoFile } from '../components/MediaThumbnail';
+import { ModalPortal } from '../components/ModalPortal';
 import { apiRequest } from '../api/client';
 import { formatBytes, formatShortDate } from '../utils/format';
 import { downloadDocument } from '../utils/download';
@@ -47,8 +48,8 @@ export function MyDrivePage({ mode = 'drive' }) {
     mode === 'starred'
       ? 'Files you marked for quick access'
       : mode === 'recent'
-      ? 'Recently accessed and uploaded files'
-      : 'All private files saved in your account';
+      ? 'Recently uploaded or accessed owned and shared files'
+      : 'Files you own and files shared with you';
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -229,6 +230,8 @@ export function MyDrivePage({ mode = 'drive' }) {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-page-enter">
             {documents.map((doc, idx) => {
               const hasThumb = isImageFile(doc) || isVideoFile(doc);
+              const isOwner = doc.role === 'OWNER';
+              const canDownload = isOwner || doc.role === 'DOWNLOAD';
               return (
                 <div
                   key={doc.id}
@@ -248,18 +251,24 @@ export function MyDrivePage({ mode = 'drive' }) {
                           {isVideoFile(doc) ? 'Video' : 'Image'}
                         </span>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStar(doc)}
-                        title={doc.isStarred ? 'Remove star' : 'Star file'}
-                        className="rounded-lg p-1.5 text-stone-400 hover:bg-[#FEF08A] cursor-pointer"
-                      >
-                        <Star
-                          className={`h-4 w-4 transition-transform active:scale-125 ${
-                            doc.isStarred ? 'fill-[#EAB308] text-[#EAB308]' : 'text-stone-400'
-                          }`}
-                        />
-                      </button>
+                      {isOwner ? (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStar(doc)}
+                          title={doc.isStarred ? 'Remove star' : 'Star file'}
+                          className="rounded-lg p-1.5 text-stone-400 hover:bg-[#FEF08A] cursor-pointer"
+                        >
+                          <Star
+                            className={`h-4 w-4 transition-transform active:scale-125 ${
+                              doc.isStarred ? 'fill-[#EAB308] text-[#EAB308]' : 'text-stone-400'
+                            }`}
+                          />
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-[#FEF08A] border border-[#EAB308]/40 px-2.5 py-0.5 text-[10px] font-bold text-[#A16207]">
+                          Shared • {doc.role}
+                        </span>
+                      )}
                     </div>
 
                     <h3
@@ -271,13 +280,27 @@ export function MyDrivePage({ mode = 'drive' }) {
                     </h3>
                     <div className="mt-1 flex items-center justify-between text-xs text-stone-600">
                       <span>{formatBytes(doc.size)}</span>
-                      <span>{formatShortDate(doc.createdAt)}</span>
+                      <span>{formatShortDate(doc.lastAccessedAt || doc.sharedAt || doc.createdAt)}</span>
                     </div>
-                    {doc.sharedCount > 0 && (
-                      <span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-[#FEF08A] border border-[#EAB308]/35 px-2.5 py-0.5 text-[11px] font-bold text-[#A16207]">
-                        Shared with {doc.sharedCount}
-                      </span>
-                    )}
+
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      {isOwner ? (
+                        <>
+                          <span className="inline-flex items-center rounded-full bg-[#FFF8D6] border border-[#FDE68A] px-2.5 py-0.5 text-[11px] font-bold text-[#292524]">
+                            Owned
+                          </span>
+                          {doc.sharedCount > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF08A] border border-[#EAB308]/35 px-2.5 py-0.5 text-[11px] font-bold text-[#A16207]">
+                              Shared with {doc.sharedCount}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[11px] text-stone-600 truncate">
+                          Owner: <strong className="text-[#292524]">{doc.owner?.name}</strong> ({doc.owner?.email})
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-[#FDE68A] flex items-center justify-between gap-1">
@@ -289,33 +312,39 @@ export function MyDrivePage({ mode = 'drive' }) {
                     >
                       <Eye className="h-4 w-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(doc)}
-                      title="Download"
-                      className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
-                    >
-                      <Download className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShareDoc(doc)}
-                      title="Share & Permissions"
-                      className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
-                    >
-                      <Share2 className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRenamingDoc(doc);
-                        setRenameValue(doc.name);
-                      }}
-                      title="Rename"
-                      className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
+                    {canDownload && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(doc)}
+                        title="Download"
+                        className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
+                      >
+                        <Download className="h-4 w-4" />
+                      </button>
+                    )}
+                    {isOwner && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setShareDoc(doc)}
+                          title="Share & Permissions"
+                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
+                        >
+                          <Share2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenamingDoc(doc);
+                            setRenameValue(doc.name);
+                          }}
+                          title="Rename"
+                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => setDetailsDoc(doc)}
@@ -324,14 +353,16 @@ export function MyDrivePage({ mode = 'drive' }) {
                     >
                       <Info className="h-4 w-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(doc)}
-                      title="Move to Trash"
-                      className="rounded-lg p-1.5 text-stone-600 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(doc)}
+                        title="Move to Trash"
+                        className="rounded-lg p-1.5 text-stone-600 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -344,106 +375,136 @@ export function MyDrivePage({ mode = 'drive' }) {
                 <tr className="border-b border-[#FDE68A] bg-[#FEF9C3]/50 text-xs font-bold uppercase text-[#A16207]">
                   <th className="py-3 px-4">File</th>
                   <th className="py-3 px-4">Size</th>
-                  <th className="py-3 px-4">Uploaded</th>
-                  <th className="py-3 px-4">Sharing</th>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Access / Owner</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#FDE68A] text-sm">
-                {documents.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-[#FEF08A]/35 transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <MediaThumbnail doc={doc} compact onClick={() => setPreviewDoc(doc)} />
-                        <button
-                          type="button"
-                          onClick={() => setPreviewDoc(doc)}
-                          className="font-semibold text-[#292524] hover:text-[#A16207] truncate max-w-xs text-left cursor-pointer"
-                        >
-                          {doc.name}
-                        </button>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-stone-600 whitespace-nowrap">{formatBytes(doc.size)}</td>
-                    <td className="py-3 px-4 text-stone-600 whitespace-nowrap">{formatShortDate(doc.createdAt)}</td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {doc.sharedCount > 0 ? (
-                        <span className="rounded-full bg-[#FEF08A] border border-[#EAB308]/35 px-2.5 py-0.5 text-xs font-bold text-[#A16207]">
-                          Shared ({doc.sharedCount})
-                        </span>
-                      ) : (
-                        <span className="text-xs text-stone-500">Private</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStar(doc)}
-                          className="rounded-lg p-1.5 hover:bg-[#FEF08A] cursor-pointer"
-                          title="Star"
-                        >
-                          <Star
-                            className={`h-4 w-4 ${
-                              doc.isStarred ? 'fill-[#EAB308] text-[#EAB308]' : 'text-stone-400'
-                            }`}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewDoc(doc)}
-                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
-                          title="Preview"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(doc)}
-                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
-                          title="Download"
-                        >
-                          <Download className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShareDoc(doc)}
-                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
-                          title="Share"
-                        >
-                          <Share2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenamingDoc(doc);
-                            setRenameValue(doc.name);
-                          }}
-                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
-                          title="Rename"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDetailsDoc(doc)}
-                          className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
-                          title="Details"
-                        >
-                          <Info className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(doc)}
-                          className="rounded-lg p-1.5 text-stone-600 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
-                          title="Move to Trash"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {documents.map((doc) => {
+                  const isOwner = doc.role === 'OWNER';
+                  const canDownload = isOwner || doc.role === 'DOWNLOAD';
+                  return (
+                    <tr key={doc.id} className="hover:bg-[#FEF08A]/35 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <MediaThumbnail doc={doc} compact onClick={() => setPreviewDoc(doc)} />
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc(doc)}
+                            className="font-semibold text-[#292524] hover:text-[#A16207] truncate max-w-xs text-left cursor-pointer"
+                          >
+                            {doc.name}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-stone-600 whitespace-nowrap">{formatBytes(doc.size)}</td>
+                      <td className="py-3 px-4 text-stone-600 whitespace-nowrap">
+                        {formatShortDate(doc.lastAccessedAt || doc.sharedAt || doc.createdAt)}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {isOwner ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="rounded-full bg-[#FFF8D6] border border-[#FDE68A] px-2.5 py-0.5 text-xs font-bold text-[#292524]">
+                              Owned
+                            </span>
+                            {doc.sharedCount > 0 && (
+                              <span className="rounded-full bg-[#FEF08A] border border-[#EAB308]/35 px-2.5 py-0.5 text-xs font-bold text-[#A16207]">
+                                Shared ({doc.sharedCount})
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div>
+                            <span className="rounded-full bg-[#FEF08A] border border-[#EAB308]/40 px-2.5 py-0.5 text-xs font-bold text-[#A16207]">
+                              Shared • {doc.role}
+                            </span>
+                            <p className="text-xs text-stone-500 mt-0.5">
+                              {doc.owner?.name} ({doc.owner?.email})
+                            </p>
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          {isOwner && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStar(doc)}
+                              className="rounded-lg p-1.5 hover:bg-[#FEF08A] cursor-pointer"
+                              title="Star"
+                            >
+                              <Star
+                                className={`h-4 w-4 ${
+                                  doc.isStarred ? 'fill-[#EAB308] text-[#EAB308]' : 'text-stone-400'
+                                }`}
+                              />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc(doc)}
+                            className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
+                            title="Preview"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
+                          {canDownload && (
+                            <button
+                              type="button"
+                              onClick={() => handleDownload(doc)}
+                              className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
+                              title="Download"
+                            >
+                              <Download className="h-4 w-4" />
+                            </button>
+                          )}
+                          {isOwner && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setShareDoc(doc)}
+                                className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
+                                title="Share"
+                              >
+                                <Share2 className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRenamingDoc(doc);
+                                  setRenameValue(doc.name);
+                                }}
+                                className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
+                                title="Rename"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setDetailsDoc(doc)}
+                            className="rounded-lg p-1.5 text-stone-600 hover:bg-[#FEF08A] hover:text-[#292524] cursor-pointer"
+                            title="Details"
+                          >
+                            <Info className="h-4 w-4" />
+                          </button>
+                          {isOwner && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(doc)}
+                              className="rounded-lg p-1.5 text-stone-600 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+                              title="Move to Trash"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -452,36 +513,39 @@ export function MyDrivePage({ mode = 'drive' }) {
 
       {/* Rename Modal */}
       {renamingDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <form
-            onSubmit={handleRenameSubmit}
-            className="w-full max-w-md rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-xl space-y-4 animate-modal-enter"
-          >
-            <h2 className="text-lg font-bold text-[#292524]">Rename File</h2>
-            <input
-              type="text"
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-              autoFocus
-              className="w-full rounded-xl border border-[#FDE68A] bg-white px-3.5 py-2.5 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF08A]"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRenamingDoc(null)}
-                className="rounded-xl border border-[#FDE68A] bg-[#FFF8D6] px-4 py-2 text-sm font-semibold text-[#292524] hover:bg-[#FEF08A]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn-yellow rounded-xl px-4 py-2 text-sm cursor-pointer"
-              >
-                Save Name
-              </button>
-            </div>
-          </form>
-        </div>
+        <ModalPortal>
+          <div className="modal-overlay">
+            <form
+              onSubmit={handleRenameSubmit}
+              className="modal-content rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] p-6 shadow-xl space-y-4 animate-modal-enter"
+              style={{ width: 'min(92vw, 440px)' }}
+            >
+              <h2 className="text-lg font-bold text-[#292524]">Rename File</h2>
+              <input
+                type="text"
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                autoFocus
+                className="w-full rounded-xl border border-[#FDE68A] bg-white px-3.5 py-2.5 text-sm text-[#292524] focus:border-[#EAB308] focus:outline-none focus:ring-2 focus:ring-[#FEF08A]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRenamingDoc(null)}
+                  className="rounded-xl border border-[#FDE68A] bg-[#FFF8D6] px-4 py-2 text-sm font-semibold text-[#292524] hover:bg-[#FEF08A]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-yellow rounded-xl px-4 py-2 text-sm cursor-pointer"
+                >
+                  Save Name
+                </button>
+              </div>
+            </form>
+          </div>
+        </ModalPortal>
       )}
 
       <UploadModal

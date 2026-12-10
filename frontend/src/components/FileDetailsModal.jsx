@@ -1,13 +1,15 @@
 import React from 'react';
 import { X, ShieldCheck } from 'lucide-react';
 import { formatBytes, formatDateTime } from '../utils/format';
+import { ModalPortal } from './ModalPortal';
 
 export function FileDetailsModal({ document, onClose }) {
   if (!document) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-xl overflow-hidden animate-modal-enter">
+    <ModalPortal>
+      <div className="modal-overlay">
+        <div className="modal-content rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-xl animate-modal-enter" style={{ width: 'min(92vw, 460px)' }}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#FDE68A] bg-[#FFF8D6]">
           <h2 className="text-lg font-bold text-[#292524]">File Details</h2>
           <button
@@ -56,5 +58,6 @@ export function FileDetailsModal({ document, onClose }) {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

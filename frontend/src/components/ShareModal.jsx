@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { formatShortDate } from '../utils/format';
+import { ModalPortal } from './ModalPortal';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -279,8 +280,9 @@ export function ShareModal({ document, onClose, onUpdated }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-xl rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-xl overflow-hidden animate-modal-enter">
+    <ModalPortal>
+      <div className="modal-overlay">
+        <div className="modal-content rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-xl animate-modal-enter" style={{ width: 'min(92vw, 600px)' }}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#FDE68A] bg-[#FFF8D6]">
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-[#292524] truncate">
@@ -573,5 +575,6 @@ export function ShareModal({ document, onClose, onUpdated }) {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

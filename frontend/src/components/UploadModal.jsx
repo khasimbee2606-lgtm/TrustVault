@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { UploadCloud, X, FileCheck2, AlertCircle } from 'lucide-react';
 import { getApiBase } from '../api/client';
 import { formatBytes } from '../utils/format';
+import { ModalPortal } from './ModalPortal';
 
 const ACCEPTED_TYPES =
   '.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.mov,.txt,.md,.json';
@@ -92,8 +93,9 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-xl overflow-hidden animate-modal-enter">
+    <ModalPortal>
+      <div className="modal-overlay">
+        <div className="modal-content rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-xl animate-modal-enter">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#FDE68A] bg-[#FFF8D6]">
           <div>
             <h2 className="text-lg font-bold text-[#292524]">Upload to TrustVault</h2>
@@ -222,5 +224,6 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

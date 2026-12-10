@@ -672,4 +672,50 @@ describe('TrustVault Critical Backend Security Suite (G1 - G5)', () => {
       setMailTransportForTest(null);
     }
   });
+
+  it('18. My Drive and Recent Files include shared files without duplicates, distinguish roles, and update on access/revocation', async () => {
+    const owner = await registerAgent('Owner', 'drive-owner@trustvault.test');
+    const recipient = await registerAgent('Recipient', 'drive-recipient@trustvault.test');
+
+    const sharedDoc = await uploadSampleDocument(owner.agent, 'shared-roadmap.pdf', '%PDF-1.4\nRoadmap');
+    const ownDoc = await uploadSampleDocument(recipient.agent, 'recipient-own.txt', 'My Own File');
+
+    await owner.agent
+      .post(`/api/documents/${sharedDoc.id}/share`)
+      .send({ email: 'drive-recipient@trustvault.test', permission: 'VIEW' })
+      .expect(201);
+
+    // My Drive for recipient shows both owned and shared files with accurate role/owner metadata and zero duplicates
+    const driveRes = await recipient.agent.get('/api/documents');
+    expect(driveRes.status).toBe(200);
+    expect(driveRes.body.documents).toHaveLength(2);
+    const ids = driveRes.body.documents.map((d) => d.id);
+    expect(new Set(ids).size).toBe(2);
+
+    const sharedEntry = driveRes.body.documents.find((d) => d.id === sharedDoc.id);
+    const ownEntry = driveRes.body.documents.find((d) => d.id === ownDoc.id);
+    expect(sharedEntry.role).toBe('VIEW');
+    expect(sharedEntry.isSharedWithMe).toBe(true);
+    expect(sharedEntry.owner.email).toBe('drive-owner@trustvault.test');
+    expect(sharedEntry.sharedCount).toBeUndefined();
+    expect(ownEntry.role).toBe('OWNER');
+    expect(ownEntry.isSharedWithMe).toBe(false);
+
+    // Recipient previews sharedDoc -> Recent Files puts sharedDoc first by most recent activity
+    await recipient.agent.get(`/api/documents/${sharedDoc.id}/preview`).expect(200);
+    const recentRes = await recipient.agent.get('/api/documents?recent=true');
+    expect(recentRes.status).toBe(200);
+    expect(recentRes.body.documents[0].id).toBe(sharedDoc.id);
+
+    // Recipient still cannot download VIEW file or delete/share it
+    await recipient.agent.get(`/api/documents/${sharedDoc.id}/download`).expect(403);
+    await recipient.agent.delete(`/api/documents/${sharedDoc.id}`).expect(403);
+
+    // Owner revokes access -> sharedDoc immediately vanishes from recipient's My Drive and Recent Files
+    await owner.agent.delete(`/api/documents/${sharedDoc.id}/share/${recipient.user.id}`).expect(200);
+    const driveAfterRevoke = await recipient.agent.get('/api/documents');
+    expect(driveAfterRevoke.body.documents.map((d) => d.id)).toEqual([ownDoc.id]);
+    const recentAfterRevoke = await recipient.agent.get('/api/documents?recent=true');
+    expect(recentAfterRevoke.body.documents.map((d) => d.id)).toEqual([ownDoc.id]);
+  });
 });

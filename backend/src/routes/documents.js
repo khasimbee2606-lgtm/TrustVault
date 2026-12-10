@@ -52,7 +52,8 @@ function computeFileSha256(filePath) {
   });
 }
 
-function serializeDocument(doc, role = 'OWNER') {
+function serializeDocument(doc, role = 'OWNER', extra = {}) {
+  const isOwner = role === 'OWNER';
   return {
     id: doc.id,
     name: doc.name,
@@ -60,17 +61,19 @@ function serializeDocument(doc, role = 'OWNER') {
     mimeType: doc.mimeType,
     size: Number(doc.size),
     checksumSha256: doc.checksumSha256,
-    isStarred: doc.isStarred,
+    isStarred: isOwner ? doc.isStarred : false,
     isTrashed: doc.isTrashed,
     trashedAt: doc.trashedAt,
     lastAccessedAt: doc.lastAccessedAt,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
     role,
+    isSharedWithMe: !isOwner,
     owner: doc.owner
       ? { id: doc.owner.id, name: doc.owner.name, email: doc.owner.email }
       : undefined,
-    sharedCount: doc._count?.permissions ?? undefined,
+    sharedCount: isOwner ? doc._count?.permissions : undefined,
+    ...extra,
   };
 }
 
@@ -154,7 +157,7 @@ router.get('/dashboard', async (req, res, next) => {
   }
 });
 
-// List owned non-trashed documents
+// List owned and shared non-trashed documents (My Drive, Recent Files, Starred)
 router.get('/', async (req, res, next) => {
   try {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
@@ -176,9 +179,15 @@ router.get('/', async (req, res, next) => {
 
     const docs = await prisma.document.findMany({
       where: {
-        ownerId: req.user.id,
         isTrashed: false,
-        ...(starredOnly ? { isStarred: true } : {}),
+        ...(starredOnly
+          ? { ownerId: req.user.id, isStarred: true }
+          : {
+              OR: [
+                { ownerId: req.user.id },
+                { permissions: { some: { userId: req.user.id } } },
+              ],
+            }),
         ...(q
           ? {
               name: {
@@ -189,15 +198,46 @@ router.get('/', async (req, res, next) => {
           : {}),
       },
       orderBy,
-      take: recentOnly ? 25 : undefined,
       include: {
+        owner: { select: { id: true, name: true, email: true } },
+        permissions: {
+          where: { userId: req.user.id },
+          select: { permission: true, createdAt: true },
+          take: 1,
+        },
         _count: { select: { permissions: true } },
       },
     });
 
-    return res.json({
-      documents: docs.map((d) => serializeDocument(d, 'OWNER')),
-    });
+    let serialized = docs
+      .map((d) => {
+        const isOwner = d.ownerId === req.user.id;
+        const perm = d.permissions[0];
+        if (!isOwner && !perm) return null;
+
+        const role = isOwner ? 'OWNER' : perm.permission;
+        return serializeDocument(d, role, {
+          permission: role,
+          sharedAt: !isOwner ? perm.createdAt : undefined,
+        });
+      })
+      .filter(Boolean);
+
+    if (recentOnly && sort === 'date') {
+      const activityTime = (doc) =>
+        Math.max(
+          doc.lastAccessedAt ? new Date(doc.lastAccessedAt).getTime() : 0,
+          doc.updatedAt ? new Date(doc.updatedAt).getTime() : 0,
+          doc.sharedAt ? new Date(doc.sharedAt).getTime() : 0,
+          doc.createdAt ? new Date(doc.createdAt).getTime() : 0
+        );
+      serialized.sort((a, b) =>
+        order === 'asc' ? activityTime(a) - activityTime(b) : activityTime(b) - activityTime(a)
+      );
+      serialized = serialized.slice(0, 25);
+    }
+
+    return res.json({ documents: serialized });
   } catch (err) {
     next(err);
   }

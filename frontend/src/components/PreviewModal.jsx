@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { getApiBase } from '../api/client';
 import { formatBytes, formatDateTime } from '../utils/format';
+import { ModalPortal } from './ModalPortal';
 
 export function PreviewModal({ document, onClose, onDownload }) {
   const [loading, setLoading] = useState(true);
@@ -102,8 +103,9 @@ export function PreviewModal({ document, onClose, onDownload }) {
   const zoomPercent = Math.round(zoom * 100);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
-      <div className="w-full max-w-5xl h-[88vh] flex flex-col rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-2xl overflow-hidden animate-modal-enter">
+    <ModalPortal>
+      <div className="modal-overlay">
+        <div className="modal-content--wide flex flex-col rounded-2xl bg-[#FFFDF2] border border-[#FDE68A] shadow-2xl animate-modal-enter">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-[#FDE68A] bg-[#FFF8D6]">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -285,5 +287,6 @@ export function PreviewModal({ document, onClose, onDownload }) {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

@@ -124,9 +124,8 @@ When running with `NODE_ENV=development`, TrustVault automatically provisions th
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Owner | `owner@trustvault.test` | `Owner@123` |
-| User A | `user1@trustvault.test` | `User@123` |
-| User B | `user2@trustvault.test` | `User@123` |
+| User A | `alex@company.com` | `password123` |
+| User B | `demo@gmail.com` | `password123` |
 
 You can also run the development seed script manually:
 

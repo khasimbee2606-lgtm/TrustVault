@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import {
   SESSION_COOKIE_NAME,
   generateSessionToken,
+  getClearCookieOptions,
   getSessionCookieOptions,
   hashSessionToken,
   requireAuth,
@@ -193,7 +194,7 @@ router.post('/logout', async (req, res, next) => {
       }
     }
 
-    res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+    res.clearCookie(SESSION_COOKIE_NAME, getClearCookieOptions());
     return res.json({ message: 'Logged out successfully' });
   } catch (err) {
     next(err);

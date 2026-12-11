@@ -22,7 +22,13 @@ export function createApp() {
     })
   );
 
-  const allowedOrigins = new Set([env.CLIENT_ORIGIN]);
+  const allowedOrigins = new Set(
+    String(env.CLIENT_ORIGIN || '')
+      .split(',')
+      .map((o) => o.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
+  );
+  allowedOrigins.add('https://trust-vault-kappa-one.vercel.app');
   if (env.NODE_ENV !== 'production') {
     allowedOrigins.add('http://localhost:5173');
     allowedOrigins.add('http://127.0.0.1:5173');
@@ -31,7 +37,8 @@ export function createApp() {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin)) {
+        const normalized = origin ? origin.replace(/\/+$/, '') : '';
+        if (!normalized || allowedOrigins.has(normalized)) {
           return callback(null, true);
         }
         return callback(new Error('CORS origin not allowed'));

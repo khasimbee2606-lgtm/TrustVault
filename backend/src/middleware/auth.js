@@ -16,12 +16,23 @@ export function generateSessionToken() {
 }
 
 export function getSessionCookieOptions() {
+  const isProd = env.NODE_ENV === 'production';
   return {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
     path: '/',
     maxAge: env.SESSION_TTL_HOURS * 60 * 60 * 1000,
+  };
+}
+
+export function getClearCookieOptions() {
+  const isProd = env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    path: '/',
   };
 }
 
@@ -49,13 +60,13 @@ export async function requireAuth(req, res, next) {
     });
 
     if (!session) {
-      res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+      res.clearCookie(SESSION_COOKIE_NAME, getClearCookieOptions());
       return res.status(401).json({ error: 'Invalid or expired session' });
     }
 
     if (session.expiresAt <= new Date()) {
       await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
-      res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+      res.clearCookie(SESSION_COOKIE_NAME, getClearCookieOptions());
       return res.status(401).json({ error: 'Session expired' });
     }
 

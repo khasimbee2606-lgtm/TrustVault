@@ -1,4 +1,3 @@
-const PRODUCTION_API_URL = 'https://trustvault-kc0r.onrender.com/api';
 const AUTH_TOKEN_KEY = 'trustvault_auth_token';
 
 let inMemoryAuthToken = null;
@@ -6,16 +5,11 @@ let inMemoryAuthToken = null;
 function resolveApiBase() {
   const configured = (import.meta.env.VITE_API_URL || '').trim();
   if (configured) {
-    const cleaned = configured.replace(/\/+$/, '');
-    return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
-  }
-
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
+    if (configured === '/api' || configured === '/api/') {
       return '/api';
     }
-    return PRODUCTION_API_URL;
+    const cleaned = configured.replace(/\/+$/, '');
+    return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
   }
 
   return '/api';

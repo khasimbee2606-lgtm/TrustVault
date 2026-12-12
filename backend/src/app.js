@@ -29,23 +29,35 @@ export function createApp() {
       .filter(Boolean)
   );
   allowedOrigins.add('https://trust-vault-kappa-one.vercel.app');
-  if (env.NODE_ENV !== 'production') {
-    allowedOrigins.add('http://localhost:5173');
-    allowedOrigins.add('http://127.0.0.1:5173');
-  }
 
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        const normalized = origin ? origin.replace(/\/+$/, '') : '';
-        if (!normalized || allowedOrigins.has(normalized)) {
-          return callback(null, true);
-        }
-        return callback(new Error('CORS origin not allowed'));
-      },
-      credentials: true,
-    })
-  );
+  const allowedOriginPatterns = [
+    /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
+  ];
+
+  const corsOptions = {
+    origin: (origin, callback) => {
+      const normalized = origin ? origin.replace(/\/+$/, '') : '';
+      if (
+        !normalized ||
+        allowedOrigins.has(normalized) ||
+        allowedOriginPatterns.some((pattern) => pattern.test(normalized))
+      ) {
+        return callback(null, true);
+      }
+      const corsErr = new Error(`CORS origin not allowed: ${normalized}`);
+      corsErr.status = 403;
+      return callback(corsErr);
+    },
+    credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Idempotency-Key', 'Range'],
+    exposedHeaders: ['Content-Disposition', 'Content-Range', 'Accept-Ranges', 'Content-Length'],
+    optionsSuccessStatus: 204,
+  };
+
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
 
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
@@ -56,6 +68,7 @@ export function createApp() {
       max: 100,
       standardHeaders: true,
       legacyHeaders: false,
+      skip: (req) => req.method === 'OPTIONS',
       message: { error: 'Too many authentication requests, please try again later.' },
     });
     app.use('/api/auth/login', authLimiter);

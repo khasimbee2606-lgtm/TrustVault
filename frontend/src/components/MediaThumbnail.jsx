@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
-import { getApiBase } from '../api/client';
+import { buildAuthenticatedPreviewUrl, getApiBase, getAuthHeaders } from '../api/client';
 import { FileTypeIcon } from './FileIcon';
 
 export function isImageFile(doc) {
@@ -17,11 +17,45 @@ export function isVideoFile(doc) {
 
 export function MediaThumbnail({ doc, onClick, compact = false }) {
   const [failed, setFailed] = useState(false);
+  const [imageSrc, setImageSrc] = useState('');
   const isImage = isImageFile(doc);
   const isVideo = isVideoFile(doc);
 
+  useEffect(() => {
+    setFailed(false);
+    setImageSrc('');
+    if (!isImage || !doc?.id) return;
+
+    let cancelled = false;
+    let objectUrl = '';
+
+    fetch(`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1`, {
+      credentials: 'include',
+      headers: getAuthHeaders(),
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('Thumbnail load failed');
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setImageSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [doc?.id, isImage]);
+
+  const videoSrc = isVideo ? `${buildAuthenticatedPreviewUrl(doc.id, { thumbnail: 1 })}#t=0.3` : '';
+
   if (compact) {
-    if (isImage && !failed) {
+    if (isImage && !failed && imageSrc) {
       return (
         <button
           type="button"
@@ -29,7 +63,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
           className="h-10 w-10 shrink-0 rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FFFEF5] cursor-pointer"
         >
           <img
-            src={`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1`}
+            src={imageSrc}
             alt={doc.name}
             loading="lazy"
             onError={() => setFailed(true)}
@@ -46,7 +80,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
           className="relative h-10 w-10 shrink-0 rounded-xl overflow-hidden border border-[#EAB308]/40 bg-[#292524] cursor-pointer"
         >
           <video
-            src={`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1#t=0.3`}
+            src={videoSrc}
             muted
             playsInline
             preload="metadata"
@@ -62,7 +96,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
     return <FileTypeIcon mimeType={doc.mimeType} name={doc.name} />;
   }
 
-  if (isImage && !failed) {
+  if (isImage && !failed && imageSrc) {
     return (
       <button
         type="button"
@@ -70,7 +104,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
         className="w-full aspect-[16/9] rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FFFEF5] mb-3 group/thumb relative cursor-pointer"
       >
         <img
-          src={`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1`}
+          src={imageSrc}
           alt={doc.name}
           loading="lazy"
           onError={() => setFailed(true)}
@@ -88,7 +122,7 @@ export function MediaThumbnail({ doc, onClick, compact = false }) {
         className="w-full aspect-[16/9] rounded-xl overflow-hidden border border-[#EAB308]/40 bg-[#292524] mb-3 group/thumb relative cursor-pointer"
       >
         <video
-          src={`${getApiBase()}/documents/${doc.id}/preview?thumbnail=1#t=0.3`}
+          src={videoSrc}
           muted
           playsInline
           preload="metadata"

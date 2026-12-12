@@ -718,4 +718,71 @@ describe('TrustVault Critical Backend Security Suite (G1 - G5)', () => {
     const recentAfterRevoke = await recipient.agent.get('/api/documents?recent=true');
     expect(recentAfterRevoke.body.documents.map((d) => d.id)).toEqual([ownDoc.id]);
   });
+
+  it('19. CORS and Bearer JWT flow support registration, login, logout, and immediate token revocation', async () => {
+    // CORS preflight succeeds for production Vercel and localhost
+    const vercelPreflight = await request(app)
+      .options('/api/auth/login')
+      .set('Origin', 'https://trust-vault-kappa-one.vercel.app')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(vercelPreflight.status).toBe(204);
+    expect(vercelPreflight.headers['access-control-allow-origin']).toBe(
+      'https://trust-vault-kappa-one.vercel.app'
+    );
+    expect(vercelPreflight.headers['access-control-allow-credentials']).toBe('true');
+
+    const localPreflight = await request(app)
+      .options('/api/auth/register')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(localPreflight.status).toBe(204);
+    expect(localPreflight.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+
+    // Disallowed origin gets 403
+    const blockedOrigin = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://evil-attacker.example.com');
+    expect(blockedOrigin.status).toBe(403);
+
+    // Registration returns a signed Bearer JWT without relying on cookies
+    const regRes = await request(app).post('/api/auth/register').send({
+      name: 'JWT User',
+      email: 'jwt-flow@trustvault.test',
+      password: 'Password123',
+    });
+    expect(regRes.status).toBe(201);
+    expect(typeof regRes.body.token).toBe('string');
+
+    // Bearer JWT authenticates /auth/me without cookies
+    const meWithRegToken = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${regRes.body.token}`);
+    expect(meWithRegToken.status).toBe(200);
+    expect(meWithRegToken.body.user.email).toBe('jwt-flow@trustvault.test');
+
+    // Logout using Bearer JWT invalidates the server session immediately
+    await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${regRes.body.token}`)
+      .expect(200);
+
+    await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${regRes.body.token}`)
+      .expect(401);
+
+    // Login issues a fresh working Bearer JWT
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'jwt-flow@trustvault.test',
+      password: 'Password123',
+    });
+    expect(loginRes.status).toBe(200);
+    expect(typeof loginRes.body.token).toBe('string');
+
+    const meAfterLogin = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${loginRes.body.token}`);
+    expect(meAfterLogin.status).toBe(200);
+    expect(meAfterLogin.body.user.email).toBe('jwt-flow@trustvault.test');
+  });
 });

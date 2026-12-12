@@ -1,9 +1,10 @@
-import { getApiBase } from '../api/client';
+import { getApiBase, getAuthHeaders } from '../api/client';
 
 export async function downloadDocument(doc) {
   const res = await fetch(`${getApiBase()}/documents/${doc.id}/download`, {
     credentials: 'include',
     headers: {
+      ...getAuthHeaders(),
       'X-Idempotency-Key': `download-${doc.id}-${Date.now()}`,
     },
   });

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { UploadCloud, X, FileCheck2, AlertCircle } from 'lucide-react';
-import { getApiBase } from '../api/client';
+import { getApiBase, getAuthToken } from '../api/client';
 import { formatBytes } from '../utils/format';
 import { ModalPortal } from './ModalPortal';
 
@@ -28,6 +28,7 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (uploading) return;
     if (!file) {
       setError('Please select a file to upload.');
       return;
@@ -46,6 +47,11 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${getApiBase()}/documents/upload`);
     xhr.withCredentials = true;
+    xhr.timeout = 180000;
+    const token = getAuthToken();
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
     xhr.setRequestHeader('X-Idempotency-Key', `upload-${crypto.randomUUID()}`);
 
     xhr.upload.onprogress = (event) => {
@@ -78,6 +84,11 @@ export function UploadModal({ isOpen, onClose, onUploaded }) {
     xhr.onerror = () => {
       setUploading(false);
       setError('Network error occurred during upload.');
+    };
+
+    xhr.ontimeout = () => {
+      setUploading(false);
+      setError('Upload timed out. Please try again.');
     };
 
     xhr.send(formData);

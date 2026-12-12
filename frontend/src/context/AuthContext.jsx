@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { apiRequest } from '../api/client';
+import { apiRequest, clearAuthToken, setAuthToken } from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -12,6 +12,7 @@ export function AuthProvider({ children }) {
       const data = await apiRequest('/auth/me');
       setUser(data.user);
     } catch {
+      clearAuthToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -27,6 +28,9 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: { email, password },
     });
+    if (data?.token) {
+      setAuthToken(data.token);
+    }
     setUser(data.user);
     return data.user;
   };
@@ -36,13 +40,20 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: { name, email, password },
     });
+    if (data?.token) {
+      setAuthToken(data.token);
+    }
     setUser(data.user);
     return data.user;
   };
 
   const logout = async () => {
-    await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
-    setUser(null);
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' }).catch(() => {});
+    } finally {
+      clearAuthToken();
+      setUser(null);
+    }
   };
 
   return (

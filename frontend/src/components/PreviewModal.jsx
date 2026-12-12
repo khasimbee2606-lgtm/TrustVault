@@ -9,7 +9,7 @@ import {
   Maximize2,
   FileText,
 } from 'lucide-react';
-import { getApiBase } from '../api/client';
+import { buildAuthenticatedPreviewUrl, getApiBase, getAuthHeaders } from '../api/client';
 import { formatBytes, formatDateTime } from '../utils/format';
 import { ModalPortal } from './ModalPortal';
 
@@ -64,6 +64,7 @@ export function PreviewModal({ document, onClose, onDownload }) {
         const res = await fetch(`${getApiBase()}/documents/${document.id}/preview`, {
           credentials: 'include',
           headers: {
+            ...getAuthHeaders(),
             'X-Idempotency-Key': `preview-${document.id}-${Date.now()}`,
           },
         });
@@ -220,7 +221,7 @@ export function PreviewModal({ document, onClose, onDownload }) {
               )}
               <video
                 key={`${document.id}-${streamNonce}`}
-                src={`${getApiBase()}/documents/${document.id}/preview?v=${streamNonce}`}
+                src={buildAuthenticatedPreviewUrl(document.id, { v: streamNonce })}
                 controls
                 playsInline
                 controlsList={canDownload ? undefined : 'nodownload'}

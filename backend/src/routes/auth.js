@@ -3,6 +3,8 @@ import bcrypt from 'bcrypt';
 import { prisma } from '../lib/prisma.js';
 import {
   SESSION_COOKIE_NAME,
+  createSessionJwt,
+  extractSessionToken,
   generateSessionToken,
   getClearCookieOptions,
   getSessionCookieOptions,
@@ -100,8 +102,9 @@ router.post('/register', async (req, res, next) => {
       return created;
     });
 
+    const jwt = createSessionJwt(user.id, rawToken);
     res.cookie(SESSION_COOKIE_NAME, rawToken, getSessionCookieOptions());
-    return res.status(201).json({ user: serializeUser(user, 0) });
+    return res.status(201).json({ user: serializeUser(user, 0), token: jwt });
   } catch (err) {
     next(err);
   }
@@ -161,8 +164,9 @@ router.post('/login', async (req, res, next) => {
       _sum: { size: true },
     });
 
+    const jwt = createSessionJwt(user.id, rawToken);
     res.cookie(SESSION_COOKIE_NAME, rawToken, getSessionCookieOptions());
-    return res.json({ user: serializeUser(user, usage._sum.size || 0) });
+    return res.json({ user: serializeUser(user, usage._sum.size || 0), token: jwt });
   } catch (err) {
     next(err);
   }
@@ -170,7 +174,7 @@ router.post('/login', async (req, res, next) => {
 
 router.post('/logout', async (req, res, next) => {
   try {
-    const rawToken = req.cookies?.[SESSION_COOKIE_NAME];
+    const { rawToken } = extractSessionToken(req);
     if (rawToken && typeof rawToken === 'string') {
       const tokenHash = hashSessionToken(rawToken);
       const session = await prisma.session.findUnique({
